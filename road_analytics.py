@@ -5,6 +5,8 @@ from statistics import median, quantiles
 import cv2
 import numpy as np
 
+from shockwave import ShockwaveDetector
+
 
 # Road edges in the 720 x 480 Arthur Avenue view, ordered far-left,
 # far-right, near-right, near-left. Exclude the service road and exit.
@@ -28,37 +30,92 @@ TRAVEL_START = SECTION_METRES * 0.18
 TRAVEL_END = SECTION_METRES * 0.82
 CROSSING_MARGIN_METRES = 0.75
 SLOW_MPH = 15
+QUEUE_MPH = 8
+QUEUE_MIN_SECONDS = 0.8
+QUEUE_GAP_METRES = 15
+SPILLBACK_METRES = 8
+LANE_CHANGE_SECONDS = 0.7
+LANE_CHANGE_MARGIN = 0.15
 REFERENCE_PATH = Path(__file__).with_name("arthur-avenue-reference.jpg")
+FAIRFAX_REFERENCES = tuple(Path(__file__).with_name(f"fairfax-{light}-reference.jpg") for light in ("day", "night"))
+# Fairfax reference points are normalized from the source's 320 x 240 frame.
+FAIRFAX_REGIONS = {
+    direction: tuple((x * 720 / 320, y * 480 / 240) for x, y in points)
+    for direction, points in {
+        "Toward camera": ((91, 112), (115, 85), (319, 128), (285, 180)),
+        "Away from camera": ((96, 67), (108, 80), (319, 123), (319, 91)),
+    }.items()
+}
+PEKANBARU_REFERENCES = (Path(__file__).with_name("pekanbaru-reference.jpg"),)
+# Provisional visual calibration of the straight approaches, before the junction.
+PEKANBARU_SECTION_METRES = 32.0
+PEKANBARU_REGIONS = {
+    direction: tuple((x * 720 / 1280, y * 480 / 720) for x, y in points)
+    for direction, points in {
+        "Toward camera": ((412, 160), (743, 175), (682, 650), (64, 527)),
+        "Away from camera": ((315, 100), (433, 100), (146, 371), (-138, 379)),
+    }.items()
+}
 
 
 class CameraView:
-    def __init__(self):
-        reference = cv2.imread(str(REFERENCE_PATH), cv2.IMREAD_GRAYSCALE)
-        if reference is None:
-            raise RuntimeError(f"Missing camera calibration reference {REFERENCE_PATH.name}.")
+    def __init__(self, references=(REFERENCE_PATH,), reference_top=10):
         self.detector = cv2.ORB_create(nfeatures=550, edgeThreshold=12, fastThreshold=12)
         self.matcher = cv2.BFMatcher(cv2.NORM_HAMMING)
-        self.points, self.descriptors = self.detector.detectAndCompute(reference, None)
+        self.references = []
+        self.reference_top = reference_top
+        for path in references:
+            reference = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+            if reference is None:
+                raise RuntimeError(f"Missing camera calibration reference {path.name}.")
+            self.reference_bottom = reference_top + reference.shape[0]
+            points, descriptors = self.detector.detectAndCompute(reference, None)
+            self.references.append((points, descriptors))
 
-    def check(self, frame):
+    def align(self, frame):
+        """Return the frame in calibration coordinates, or None for a changed view."""
         image = frame if frame.shape[:2] == (480, 720) else cv2.resize(frame, (720, 480), interpolation=cv2.INTER_AREA)
         points, descriptors = self.detector.detectAndCompute(
-            cv2.cvtColor(image[10:125], cv2.COLOR_BGR2GRAY), None
+            cv2.cvtColor(image[self.reference_top:self.reference_bottom], cv2.COLOR_BGR2GRAY), None
         )
         if descriptors is None or len(descriptors) < 2:
-            return False
-        pairs = self.matcher.knnMatch(self.descriptors, descriptors, k=2)
-        matches = [pair[0] for pair in pairs if len(pair) == 2 and pair[0].distance < 0.75 * pair[1].distance]
-        if len(matches) < 12:
-            return False
-        original = np.float32([self.points[m.queryIdx].pt for m in matches])
-        observed = np.float32([points[m.trainIdx].pt for m in matches])
-        matrix, inliers = cv2.estimateAffinePartial2D(original, observed, ransacReprojThreshold=2.5)
-        if matrix is None or np.count_nonzero(inliers) < max(10, len(matches) * 0.55):
-            return False
-        anchors = np.float32([[[40, 25], [680, 25], [360, 340]]])
-        moved = cv2.transform(anchors, matrix) - anchors
-        return bool(np.max(np.linalg.norm(moved, axis=2)) <= 9)
+            return None
+        matrix = None
+        for ref_points, ref_descriptors in self.references:
+            if ref_descriptors is None:
+                continue
+            pairs = self.matcher.knnMatch(ref_descriptors, descriptors, k=2)
+            matches = [pair[0] for pair in pairs if len(pair) == 2 and pair[0].distance < 0.75 * pair[1].distance]
+            if len(matches) < 12:
+                continue
+            original = np.float32([ref_points[m.queryIdx].pt for m in matches])
+            observed = np.float32([points[m.trainIdx].pt for m in matches])
+            fit, inliers = cv2.estimateAffinePartial2D(original, observed, ransacReprojThreshold=2.5)
+            if fit is not None and np.count_nonzero(inliers) >= max(10, len(matches) * 0.55):
+                anchors = np.float32([[[40, 25], [680, 25], [40, 450], [680, 450]]])
+                moved = cv2.transform(anchors, fit) - anchors
+                displacement = np.max(np.linalg.norm(moved, axis=2))
+                if displacement <= 22:
+                    matrix = fit
+                    break
+        if matrix is None:
+            return None
+        if displacement <= 1.25:
+            return frame
+
+        # The match is reference-to-current in the normalized landmark crop.
+        # Move its origin back to the full frame before the inverse warp.
+        linear = matrix[:, :2]
+        origin = np.array([0, self.reference_top])
+        matrix[:, 2] += origin - linear @ origin
+        height, width = frame.shape[:2]
+        scale = np.array([width / 720, height / 480])
+        matrix[:, :2] = linear * scale[:, None] / scale
+        matrix[:, 2] *= scale
+        return cv2.warpAffine(
+            frame, matrix, (width, height), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP,
+            borderMode=cv2.BORDER_REPLICATE,
+        )
 
 
 def speed_summary(speeds):
@@ -81,7 +138,12 @@ def speed_summary(speeds):
 
 
 class RoadAnalytics:
-    def __init__(self, width, height):
+    def __init__(self, width, height, regions=ROAD_REGIONS, metric_calibrated=True,
+                 section_metres=SECTION_METRES, lanes_per_direction=LANES_PER_DIRECTION):
+        self.reference_regions = regions
+        self.metric_calibrated = metric_calibrated
+        self.metres_per_unit = section_metres / SECTION_METRES
+        self.lanes_per_direction = lanes_per_direction
         self.regions = {}
         self.count_lines = {}
         self.section_lines = {}
@@ -90,6 +152,8 @@ class RoadAnalytics:
         self.crossings = {direction: deque() for direction in self.regions}
         self.totals = {direction: Counter() for direction in self.regions}
         self.travel_times = {direction: deque() for direction in self.regions}
+        self.lane_changes = {direction: Counter() for direction in self.regions}
+        self.track_epoch = 0
         self.reset_tracks()
 
     def resize(self, width, height):
@@ -97,9 +161,9 @@ class RoadAnalytics:
             return
         self.size = width, height
         scale = np.array([width / 720, height / 480], dtype=np.float32)
-        lanes = LANES_PER_DIRECTION
+        lanes = self.lanes_per_direction
         road_plane = np.float32([(0, 0), (lanes, 0), (lanes, SECTION_METRES), (0, SECTION_METRES)])
-        for direction, points in ROAD_REGIONS.items():
+        for direction, points in self.reference_regions.items():
             polygon = np.float32(points) * scale
             matrix = cv2.getPerspectiveTransform(polygon, road_plane)
             self.regions[direction] = polygon, matrix
@@ -111,12 +175,68 @@ class RoadAnalytics:
             self.section_lines[direction] = start, end
 
     def reset_tracks(self):
+        self.track_epoch += 1
         self.history = defaultdict(deque)
         self.armed = {}
         self.counted = set()
         self.lane_readings = {}
         self.active_trips = {}
         self.completed_trips = set()
+        self.lane_states = {}
+        self.last_lane_change = {}
+        self.map_points = {}
+        self.slow_since = {}
+        self.queues = {}
+        self.shockwaves = ShockwaveDetector()
+
+    def observe_lane(self, track_id, direction, lane, lateral, timestamp):
+        # A vehicle touching a lane boundary remains ambiguous.
+        if not LANE_CHANGE_MARGIN <= lateral - lane <= 1 - LANE_CHANGE_MARGIN:
+            if track_id in self.lane_states:
+                settled, _, _ = self.lane_states[track_id]
+                self.lane_states[track_id] = settled, None, timestamp
+            return
+        if track_id not in self.lane_states:
+            self.lane_states[track_id] = None, lane, timestamp
+            return
+        settled, candidate, since = self.lane_states[track_id]
+        if lane == settled:
+            self.lane_states[track_id] = settled, None, timestamp
+        elif lane != candidate:
+            self.lane_states[track_id] = settled, lane, timestamp
+        elif timestamp - since >= LANE_CHANGE_SECONDS:
+            if settled is not None and abs(lane - settled) == 1:
+                self.lane_changes[direction][settled, lane] += 1
+                self.last_lane_change[track_id] = timestamp
+            self.lane_states[track_id] = lane, None, timestamp
+
+    def update_queues(self, measurements, timestamp):
+        slow_by_lane = defaultdict(list)
+        still_slow = {}
+        for track_id, (lane_key, speed, progress) in measurements.items():
+            if speed > QUEUE_MPH:
+                continue
+            previous_lane, since = self.slow_since.get(track_id, (lane_key, timestamp))
+            if previous_lane != lane_key:
+                since = timestamp
+            still_slow[track_id] = lane_key, since
+            if timestamp - since >= QUEUE_MIN_SECONDS:
+                slow_by_lane[lane_key].append(progress)
+        self.slow_since = still_slow
+        self.queues = {}
+        for lane_key, positions in slow_by_lane.items():
+            cluster = []
+            longest = 0
+            spillback = False
+            for position in sorted(positions):
+                if cluster and position - cluster[-1] > QUEUE_GAP_METRES:
+                    cluster = []
+                cluster.append(position)
+                if len(cluster) >= 2:
+                    longest = max(longest, len(cluster))
+                    spillback |= cluster[0] <= SPILLBACK_METRES
+            if longest:
+                self.queues[lane_key] = longest, spillback
 
     def flow(self, timestamp):
         recent = {}
@@ -162,26 +282,32 @@ class RoadAnalytics:
         return ({key: speed_summary(items) for key, items in by_lane.items()},
                 {key: speed_summary(items) for key, items in by_direction.items()})
 
-    def measure(self, tracks, timestamp):
+    def measure(self, tracks, timestamp, ground_points=None):
         counts = {direction: Counter() for direction in self.regions}
         measurements = {}
         lane_speeds = defaultdict(list)
+        self.map_points.clear()
         for track_id in list(self.history):
             if timestamp - self.history[track_id][-1][0] > MAX_TRACK_GAP:
                 del self.history[track_id]
                 self.armed.pop(track_id, None)
                 self.active_trips.pop(track_id, None)
+                self.lane_states.pop(track_id, None)
+                self.last_lane_change.pop(track_id, None)
+                self.slow_since.pop(track_id, None)
         for track_id, (when, _, _) in list(self.lane_readings.items()):
             if timestamp - when >= LANE_SECONDS:
                 del self.lane_readings[track_id]
 
         for track_id, group, (x1, _, x2, y2) in tracks:
-            point = ((x1 + x2) / 2, float(y2))
+            point = ground_points.get(track_id) if ground_points is not None else None
+            if point is None:
+                point = ((x1 + x2) / 2, float(y2))
             for direction, (polygon, matrix) in self.regions.items():
                 if cv2.pointPolygonTest(polygon, point, False) < 0:
                     continue
                 lateral, distance = cv2.perspectiveTransform(np.float32([[point]]), matrix)[0, 0]
-                lane = max(0, min(int(lateral), LANES_PER_DIRECTION - 1))
+                lane = max(0, min(int(lateral), self.lanes_per_direction - 1))
                 lane_key = direction, lane
                 counts[direction][group] += 1
                 history = self.history[track_id]
@@ -190,6 +316,11 @@ class RoadAnalytics:
                     self.armed.pop(track_id, None)
                     self.lane_readings.pop(track_id, None)
                     self.active_trips.pop(track_id, None)
+                    self.lane_states.pop(track_id, None)
+                    self.last_lane_change.pop(track_id, None)
+                    self.slow_since.pop(track_id, None)
+                self.observe_lane(track_id, direction, lane, lateral, timestamp)
+                self.map_points[track_id] = direction, float(lateral), float(distance), group
                 while history and timestamp - history[0][0] > HISTORY_SECONDS:
                     history.popleft()
                 # Receding traffic runs from the near edge toward the far edge.
@@ -197,28 +328,31 @@ class RoadAnalytics:
                 self.record_trip(track_id, direction, history, timestamp, position)
                 count_line = COUNT_LINE_METRES if direction == "Toward camera" else -COUNT_LINE_METRES
                 if track_id not in self.counted:
-                    if position < count_line - CROSSING_MARGIN_METRES:
+                    margin = CROSSING_MARGIN_METRES / self.metres_per_unit
+                    if position < count_line - margin:
                         self.armed[track_id] = direction
-                    elif position > count_line + CROSSING_MARGIN_METRES and self.armed.get(track_id) == direction:
+                    elif position > count_line + margin and self.armed.get(track_id) == direction:
                         self.crossings[direction].append((timestamp, lane, group))
                         self.totals[direction][group] += 1
                         self.counted.add(track_id)
                         del self.armed[track_id]
                 slopes = [
-                    (position - previous_position) / (timestamp - previous_time) * MPH_PER_METRE_PER_SECOND
+                    (position - previous_position) / (timestamp - previous_time)
+                    * self.metres_per_unit * MPH_PER_METRE_PER_SECOND
                     for previous_time, _, previous_position in history
                     if timestamp - previous_time >= MIN_SPEED_TIME
-                ]
+                ] if self.metric_calibrated else []
                 history.append((timestamp, direction, position))
                 speed = median(slopes) if len(slopes) >= 2 else None
                 if speed is not None and -5 <= speed <= 90:
                     speed = max(0, speed)
                     lane_speeds[lane_key].append((track_id, speed))
-                    measurements[track_id] = lane_key, speed
+                    progress = position if direction == "Toward camera" else SECTION_METRES + position
+                    measurements[track_id] = lane_key, speed, progress * self.metres_per_unit
                 break
 
         speeds = {}
-        for track_id, (lane_key, speed) in measurements.items():
+        for track_id, (lane_key, speed, _) in measurements.items():
             peers = [
                 peer_speed for peer_id, peer_speed in lane_speeds[lane_key]
                 if peer_id != track_id and abs(peer_speed - speed) <= 8
@@ -228,4 +362,6 @@ class RoadAnalytics:
             speeds[track_id] = 0.8 * speed + 0.2 * median(peers) if len(peers) >= 2 else speed
             self.lane_readings[track_id] = timestamp, lane_key, speeds[track_id]
 
+        self.update_queues(measurements, timestamp)
+        self.shockwaves.update(measurements, timestamp)
         return counts, speeds

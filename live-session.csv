@@ -1,0 +1,3 @@
+minute,start_s,end_s,observed_frames,direction,cars_crossed,motorbikes_crossed,median_mph,p85_mph,speed_samples,congestion,median_travel_s,p90_travel_s,completed_trips
+1,0,46.87,262,Toward camera,7,0,4.09,8.95,33,Congested,9.42,9.42,1
+1,0,46.87,262,Away from camera,17,0,3.11,4.45,28,Congested,,,0
