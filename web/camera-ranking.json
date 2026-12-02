@@ -1,0 +1,62 @@
+{
+  "sampled_at": "2026-12-02T06:00:48+00:00",
+  "sample_seconds": 15,
+  "fps": 5,
+  "image_size": 768,
+  "cameras": [
+    {
+      "id": "pekanbaru",
+      "tracks": 13,
+      "captured_frames": 75,
+      "aligned_frames": 75
+    },
+    {
+      "id": "aparecida",
+      "tracks": 9,
+      "captured_frames": 75,
+      "aligned_frames": 68
+    },
+    {
+      "id": "taichung",
+      "tracks": 6,
+      "captured_frames": 75,
+      "aligned_frames": 75
+    },
+    {
+      "id": "redwood-city",
+      "tracks": 5,
+      "captured_frames": 75,
+      "aligned_frames": 75
+    },
+    {
+      "id": "new-taipei",
+      "tracks": 5,
+      "captured_frames": 75,
+      "aligned_frames": 71
+    },
+    {
+      "id": "fairfax",
+      "tracks": 0,
+      "captured_frames": 75,
+      "aligned_frames": 75
+    },
+    {
+      "id": "oslo",
+      "tracks": 0,
+      "captured_frames": 75,
+      "aligned_frames": 75
+    },
+    {
+      "id": "kaohsiung",
+      "tracks": 0,
+      "captured_frames": 75,
+      "aligned_frames": 75
+    },
+    {
+      "id": "bandung",
+      "tracks": 0,
+      "captured_frames": 75,
+      "aligned_frames": 75
+    }
+  ]
+}

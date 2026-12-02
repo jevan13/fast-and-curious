@@ -1,0 +1,48 @@
+:root{color-scheme:dark;--bg:#080e16;--line:#26394d;--ink:#ebf5ff;--muted:#a5b9cd;--accent:#73ead6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+a{color:var(--accent)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.masthead{height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,4vw,64px);border-bottom:1px solid var(--line)}
+.brand{display:inline-flex;align-items:center;gap:.48rem;color:#f1f7ff;font-family:Impact,"Arial Black",system-ui,sans-serif;font-size:clamp(1.25rem,3vw,1.8rem);font-weight:900;text-decoration:none;letter-spacing:.025em;text-transform:uppercase;transform:skew(-12deg)}
+.brand::before{content:"";width:1.35rem;height:.56em;background:linear-gradient(to bottom,#ff683e 0 25%,transparent 25% 40%,#ff683e 40% 65%,transparent 65% 80%,#ff683e 80%);clip-path:polygon(28% 0,100% 0,100% 100%,0 100%,28% 65%,10% 65%)}
+.brand b{color:#ff805d}
+.hint{color:var(--accent)}
+.mast-label,footer,#camera-road,.directory>p{color:var(--muted)}
+.explorer{display:grid;min-height:calc(100vh - 72px);grid-template-columns:minmax(0,1.8fr) minmax(285px,1fr);align-items:center;max-width:1650px;margin:auto}
+.stage{position:relative;height:clamp(465px,77vh,840px);overflow:hidden;background:radial-gradient(ellipse,#162d45 0%,transparent 67%)}
+#earth,.markers{position:absolute;inset:0;width:100%;height:100%}
+#earth{touch-action:none;cursor:grab}
+#earth:active{cursor:grabbing}
+.markers{pointer-events:none}
+.pin{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);border:1px solid #77e2d5;background:#0a2838e8;border-radius:2rem;padding:.32rem .64rem;white-space:nowrap;font-size:.84rem;box-shadow:0 0 18px #68c8ceb0}
+.pin:hover,.pin:focus-visible{background:#126052;z-index:2}
+.hint{position:absolute;bottom:.5rem;left:50%;transform:translateX(-50%);pointer-events:none}
+.directory{padding:2rem clamp(20px,4vw,64px) 2rem 1rem}
+h1,h2,p{margin:0}
+.directory h1{font-size:clamp(2.5rem,4.5vw,4.75rem);line-height:.99;letter-spacing:-.075em}
+.directory>p{margin:1rem 0 1.5rem}
+#locations{display:grid;gap:.5rem}
+.location{display:flex;justify-content:space-between;align-items:center;gap:.5rem;text-align:left;background:#101c29;border:1px solid var(--line);padding:.68rem .9rem;border-radius:.55rem}
+.location span{color:var(--muted);font-size:.86rem}
+.location-name{display:grid;gap:.08rem}
+.location-name strong{color:var(--ink);font-size:1rem}
+.location .location-score{color:var(--accent);white-space:nowrap}
+.directory #ranking-note{font-size:.87rem;margin-top:-.7rem;margin-bottom:.8rem}
+.location:hover{border-color:var(--accent)}
+#dashboard{padding:clamp(1rem,2.5vw,2.5rem);max-width:1820px;margin:auto}
+.dashboard-header{display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;margin-bottom:1.5rem}
+.dashboard-header h1{font-size:clamp(1.5rem,3vw,2.75rem);letter-spacing:-.05em}
+.back{text-decoration:none;border:1px solid var(--line);padding:.5rem .75rem;border-radius:.5rem}
+#feed-status{margin-left:auto;color:var(--accent)}
+.panels{display:grid;grid-template-columns:minmax(245px,1fr) minmax(320px,2fr) minmax(165px,.62fr);gap:.75rem;align-items:start}
+article{background:#101b28;border:1px solid var(--line);border-radius:.65rem;overflow:hidden}
+article h2{font-size:.95rem;padding:.65rem .8rem;border-bottom:1px solid var(--line)}
+article img{display:block;width:100%;height:auto}
+article img:not([src]){min-height:12rem;visibility:hidden}
+footer{margin-top:1rem;display:flex;gap:1rem;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media(max-width:920px){.panels{grid-template-columns:1fr .58fr}.panels article:nth-child(2){grid-row:1;grid-column:1/-1}}
+@media(max-width:680px){.mast-label{display:none}.explorer{grid-template-columns:1fr}.stage{height:48vh;min-height:330px}.directory{padding:1rem 1.25rem 2rem}.directory br{display:none}.panels{grid-template-columns:1fr}.panels article:nth-child(2){grid-column:1}.dashboard-header{gap:.75rem}#feed-status{margin-left:0}}
+

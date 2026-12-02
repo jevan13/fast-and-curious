@@ -13,6 +13,8 @@ ROAD_BOTTOM = 437
 LANE_WIDTH = 34
 ROAD_WIDTH = LANE_WIDTH * LANES_PER_DIRECTION
 ROAD_LEFT = (29, 158)
+TOWARD = "Toward camera"
+AWAY = "Away from camera"
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 TEXT = (219, 229, 232)
 LANE_CHANGE = (70, 185, 255)
@@ -43,7 +45,7 @@ class LaneOccupancy:
 
         cells = set()
         for direction, lateral, depth, _ in points.values():
-            side = 0 if direction == "Toward camera" else 1
+            side = 0 if direction == TOWARD else 1
             lane = min(self.lanes - 1, max(0, int(lateral)))
             segment = min(OCCUPANCY_SEGMENTS - 1, max(0, int(depth * OCCUPANCY_SEGMENTS / SECTION_METRES)))
             cells.add((side * self.lanes + lane) * OCCUPANCY_SEGMENTS + segment)
@@ -68,8 +70,9 @@ class LaneOccupancy:
 
 
 class LaneMap:
-    def __init__(self, lanes=LANES_PER_DIRECTION):
+    def __init__(self, lanes=LANES_PER_DIRECTION, left_direction=TOWARD):
         self.lanes = lanes
+        self.directions = (TOWARD, AWAY) if left_direction == TOWARD else (AWAY, TOWARD)
         self.lane_width = ROAD_WIDTH / lanes
         self.base = np.full((HEIGHT, WIDTH, 3), (25, 25, 24), dtype=np.uint8)
         cv2.putText(self.base, "Bird's-eye lane map", (18, 24), FONT, 0.69, TEXT, 2, cv2.LINE_AA)
@@ -97,10 +100,12 @@ class LaneMap:
                 y = self.point(index, 0, depth)[1]
                 cv2.line(self.base, (left, y), (right, y), color, 1)
             arrow_x = left - 9
-            start, end = (ROAD_TOP, ROAD_TOP + 34) if index == 0 else (ROAD_TOP + 34, ROAD_TOP)
+            direction = self.directions[index]
+            start, end = (ROAD_TOP, ROAD_TOP + 34) if direction == TOWARD else (ROAD_TOP + 34, ROAD_TOP)
             cv2.arrowedLine(self.base, (arrow_x, start), (arrow_x, end), TEXT, 1, tipLength=0.3)
-        cv2.putText(self.base, "Toward camera", (23, 63), FONT, 0.45, TEXT, 1, cv2.LINE_AA)
-        cv2.putText(self.base, "Away from camera", (148, 63), FONT, 0.45, TEXT, 1, cv2.LINE_AA)
+            label_width = cv2.getTextSize(direction, FONT, 0.43, 1)[0][0]
+            cv2.putText(self.base, direction, (left + (ROAD_WIDTH - label_width) // 2, 63),
+                        FONT, 0.43, TEXT, 1, cv2.LINE_AA)
         for x, color, label in ((24, CAR, "Car"), (81, MOTORBIKE, "Bike"), (140, LANE_CHANGE, "Lane change")):
             cv2.circle(self.base, (x, 460), 4, color, cv2.FILLED, cv2.LINE_AA)
             cv2.putText(self.base, label, (x + 8, 464), FONT, 0.43, TEXT, 1, cv2.LINE_AA)
@@ -117,7 +122,8 @@ class LaneMap:
     def draw_occupancy(self, panel):
         levels = np.rint(self.occupancy.fractions() * 100).astype(np.uint8)
         for side, left in enumerate(ROAD_LEFT):
-            cells = cv2.resize(levels[side].T, (ROAD_WIDTH, ROAD_BOTTOM - ROAD_TOP),
+            occupancy_side = 0 if self.directions[side] == TOWARD else 1
+            cells = cv2.resize(levels[occupancy_side].T, (ROAD_WIDTH, ROAD_BOTTOM - ROAD_TOP),
                                interpolation=cv2.INTER_NEAREST_EXACT)
             road = panel[ROAD_TOP:ROAD_BOTTOM, left:left + ROAD_WIDTH]
             mask = self.road_masks[side]
@@ -129,7 +135,7 @@ class LaneMap:
             round(ROAD_TOP + depth * (ROAD_BOTTOM - ROAD_TOP) / SECTION_METRES),
         )
 
-    def attach(self, frame, analytics=None, timestamp=0):
+    def render(self, analytics=None, timestamp=0):
         panel = self.base.copy()
         if analytics is None:
             cv2.rectangle(panel, (15, 212), (273, 250), (25, 25, 24), cv2.FILLED)
@@ -138,9 +144,9 @@ class LaneMap:
             self.occupancy.update(analytics.map_points, timestamp)
             self.draw_occupancy(panel)
             for (direction, lane), wave in analytics.shockwaves.waves.items():
-                side = 0 if direction == "Toward camera" else 1
+                side = self.directions.index(direction)
                 depth = wave.progress_m / analytics.metres_per_unit
-                if side != 0:
+                if direction == AWAY:
                     depth = SECTION_METRES - depth
                 if 0 <= depth <= SECTION_METRES:
                     start, end = self.point(side, lane, depth), self.point(side, lane + 1, depth)
@@ -151,7 +157,7 @@ class LaneMap:
                 if timestamp - trail[-1][0] > 0.8:
                     del self.trails[track_id]
             for track_id, (direction, lateral, depth, group) in analytics.map_points.items():
-                index = 0 if direction == "Toward camera" else 1
+                index = self.directions.index(direction)
                 position = self.point(index, lateral, depth)
                 trail = self.trails.setdefault(track_id, deque(maxlen=20))
                 if trail and trail[-1][1] != direction:
@@ -172,7 +178,4 @@ class LaneMap:
                 label_pos = label_x, position[1] - 3
                 cv2.putText(panel, label, label_pos, FONT, 0.41, (16, 16, 16), 3, cv2.LINE_AA)
                 cv2.putText(panel, label, label_pos, FONT, 0.41, (255, 255, 255), 1, cv2.LINE_AA)
-        height = frame.shape[0]
-        if height != HEIGHT:
-            panel = cv2.resize(panel, (max(1, round(WIDTH * height / HEIGHT)), height), interpolation=cv2.INTER_AREA)
-        return cv2.hconcat([frame, panel])
+        return panel

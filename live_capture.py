@@ -19,9 +19,10 @@ class LiveFrame:
 class LatestCapture:
     """Read continuously while inference consumes only the newest frame."""
 
-    def __init__(self, source):
+    def __init__(self, source, *, arrival_timestamps=False):
         self.source = source
         self.network = isinstance(source, str)
+        self.arrival_timestamps = arrival_timestamps
         self.stop = Event()
         self.lock = Lock()
         self.frame = None
@@ -63,7 +64,7 @@ class LatestCapture:
                         if not ok or self.stop.is_set():
                             break
                         now = monotonic()
-                        if self.network:
+                        if self.network and not self.arrival_timestamps:
                             pts = capture.get(cv2.CAP_PROP_POS_MSEC) / 1000
                             if previous_pts is None:
                                 timestamp = max(now, timestamp + 1 / fps)
