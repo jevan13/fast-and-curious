@@ -2,9 +2,25 @@
 
 Fast and Curious tracks vehicles on live traffic cameras and projects their movements onto a bird’s-eye lane map. The browser app runs locally on CPU and opens a rotatable **WebGL globe with nine live cameras**.
 
-![Live Pekanbaru preview with the analytics panel, tracked footage, and bird’s-eye map](docs/images/live-traffic-preview.jpg)
+## Video demo
 
-*Pekanbaru desktop preview. The browser dashboard uses the same three-panel layout. Green boxes represent cars, buses, and trucks. Yellow boxes represent motorcycles. Blue lines count crossings, and pink lines time trips.*
+[![Animated demo of the globe rotating to Indonesia and opening Pekanbaru’s live dashboard](docs/demo/traffic-globe-preview.gif)](docs/demo/traffic-globe.mp4?raw=true)
+
+[Watch or download the MP4](docs/demo/traffic-globe.mp4?raw=true). The demo rotates the globe, opens the Pekanbaru camera, and ends with a view of Aparecida at night.
+
+## Screenshots
+
+![The traffic globe with camera markers and a ranked camera list](docs/images/traffic-globe.jpg)
+
+*Select a marker on the globe or a camera from the ranked list.*
+
+![Pekanbaru browser dashboard with traffic analytics, tracked vehicles, and a bird’s-eye lane map](docs/images/pekanbaru-dashboard.jpg)
+
+*Pekanbaru’s browser dashboard shows the analytics panel, annotated video, and lane map.*
+
+![Aparecida browser dashboard showing nighttime truck traffic and lane occupancy](docs/images/aparecida-dashboard.jpg)
+
+*Aparecida, Brazil, at night.*
 
 ## Run locally
 
@@ -20,6 +36,10 @@ The globe opens at [127.0.0.1:8765](http://127.0.0.1:8765). Drag it or use the a
 
 <details>
 <summary>Desktop preview, CSV, and MP4</summary>
+
+![Live Pekanbaru desktop preview with the analytics panel, tracked footage, and bird’s-eye map](docs/images/live-traffic-preview.jpg)
+
+*Green boxes represent cars, buses, and trucks. Yellow boxes represent motorcycles. Blue lines count crossings, and pink lines time trips.*
 
 ```powershell
 .\.venv\Scripts\python.exe main.py
