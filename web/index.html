@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore public traffic cameras and see vehicle tracking and lane analytics.">
+  <title>Fast &amp; Curious | Traffic Globe</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <a href="#" class="brand"><span>Fast <b>&amp;</b> Curious</span></a>
+    <span class="mast-label">Traffic camera explorer</span>
+  </header>
+  <main>
+    <section id="explorer" class="explorer" aria-labelledby="explore-title">
+      <div class="stage" id="stage">
+        <canvas id="earth" tabindex="0" aria-label="Interactive Earth. Drag or use arrow keys to rotate."></canvas>
+        <div id="markers" class="markers"></div>
+        <p class="hint">Drag to rotate</p>
+      </div>
+      <div class="directory">
+        <h1 id="explore-title">Traffic around <br>the world</h1>
+        <p>Choose a camera on the globe or from the list.</p>
+        <p id="ranking-note" hidden></p>
+        <nav id="locations" aria-label="Camera locations"></nav>
+        <p id="explorer-status" role="status"></p>
+      </div>
+    </section>
+    <section id="dashboard" hidden aria-labelledby="camera-title">
+      <div class="dashboard-header">
+        <a href="#" class="back">Back to globe</a>
+        <div><h1 id="camera-title"></h1><p id="camera-road"></p></div>
+        <p id="feed-status" role="status"></p>
+      </div>
+      <div class="panels">
+        <article><h2>Traffic analytics</h2><img id="analytics" alt="Directional traffic counts and metrics"></article>
+        <article><h2>Camera feed</h2><img id="video" alt="Traffic footage with vehicle tracks"></article>
+        <article><h2>Bird’s-eye lane map</h2><img id="lanes" alt="Top-down map showing vehicles and lane occupancy"></article>
+      </div>
+      <footer><a id="provider" target="_blank" rel="noopener"></a><p id="scale-note"></p></footer>
+    </section>
+  </main>
+</body>
+</html>

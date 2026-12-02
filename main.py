@@ -23,6 +23,7 @@ from vehicle_footprint import footprint_from_contour
 VEHICLE_GROUPS = {2: "Car", 3: "Motorbike", 5: "Car", 7: "Car"}
 COLORS = {"Car": (80, 230, 80), "Motorbike": (0, 220, 255)}
 TRACKER = Path(__file__).with_name("bytetrack.yaml").resolve()
+LIVE_TRACKER = TRACKER.with_name("bytetrack-live.yaml")
 DEFAULT_STREAM = "https://cctv.pekanbaru.go.id/hls/cam-10.200.16.4/index.m3u8"
 FAIRFAX_STREAM = "https://media-sfs5.vdotcameras.com/rtplive/NO0328/playlist_sfm4s.m3u8"
 CROSS_BRONX_STREAM = "https://s52.nysdot.skyvdn.com/rtplive/R11_020/playlist.m3u8"
@@ -52,9 +53,11 @@ def draw_panel(frame, rows, y, accent=(235, 235, 235)):
     return bottom + 12
 
 
-def annotate(frame, boxes, analytics, timestamp, y_offset=0, session=None, identity=None, masks=None, panel=None):
+def annotate(frame, boxes, analytics, timestamp, y_offset=0, session=None, identity=None, masks=None, panel=None,
+             road_only=False, show_unconfirmed=False):
     counts = dict.fromkeys(COLORS, 0)
     detections = []
+    unconfirmed = []
     if boxes is not None and boxes.is_track:
         detections = [
             (track_id, class_id, (x1, y1 + y_offset, x2, y2 + y_offset))
@@ -62,6 +65,27 @@ def annotate(frame, boxes, analytics, timestamp, y_offset=0, session=None, ident
                 boxes.id.int().tolist(), boxes.cls.int().tolist(), boxes.xyxy.int().tolist()
             )
         ]
+    elif show_unconfirmed and boxes is not None:
+        unconfirmed = [
+            (None, VEHICLE_GROUPS[class_id], (x1, y1 + y_offset, x2, y2 + y_offset))
+            for class_id, score, (x1, y1, x2, y2) in zip(
+                boxes.cls.int().tolist(), boxes.conf.tolist(), boxes.xyxy.int().tolist()
+            )
+            if score >= 0.25
+        ]
+    if road_only and analytics is not None:
+        def on_road(detection):
+            x1, _, x2, y2 = detection[2]
+            return any(cv2.pointPolygonTest(polygon, ((x1 + x2) / 2, float(y2)), False) >= 0
+                       for polygon, _ in analytics.regions.values())
+
+        kept = [
+            index for index, detection in enumerate(detections) if on_road(detection)
+        ]
+        if masks is not None and len(masks) == len(detections):
+            masks = [masks[index] for index in kept]
+        detections = [detections[index] for index in kept]
+        unconfirmed = [detection for detection in unconfirmed if on_road(detection)]
     if identity is not None:
         detections = identity.assign(detections, timestamp)
     tracks = [(track_id, VEHICLE_GROUPS[class_id], coords) for track_id, class_id, coords in detections]
@@ -88,15 +112,15 @@ def annotate(frame, boxes, analytics, timestamp, y_offset=0, session=None, ident
 
     font = cv2.FONT_HERSHEY_SIMPLEX
     label_scale = max(0.55, min(0.80, frame.shape[0] / 950))
-    for track_id, group, (x1, y1, x2, y2) in tracks:
+    for track_id, group, (x1, y1, x2, y2) in tracks + unconfirmed:
         counts[group] += 1
         color = COLORS[group]
         if track_id in footprints:
             contour, contact = footprints[track_id]
             cv2.polylines(frame, [contour], True, color, 1, cv2.LINE_AA)
             cv2.circle(frame, tuple(map(round, contact)), 3, (255, 255, 255), cv2.FILLED, cv2.LINE_AA)
-        cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
-        label = f"{group} #{track_id}"
+        cv2.rectangle(frame, (x1, y1), (x2, y2), color, 1 if track_id is None else 2)
+        label = f"{group} (unconfirmed)" if track_id is None else f"{group} #{track_id}"
         if track_id in speeds:
             label += f" | ~{speeds[track_id]:.0f} mph"
         (text_width, text_height), baseline = cv2.getTextSize(label, font, label_scale, 1)
@@ -221,7 +245,7 @@ def reset_tracker(model):
         tracker.reset()
 
 
-def run(args):
+def run(args, *, frame_sink=None, stop=None, profile=None, observation_sink=None):
     cv2.setNumThreads(1)
     default = CROSS_BRONX_STREAM if args.cross_bronx else FAIRFAX_STREAM if args.fairfax else DEFAULT_STREAM
     source = args.source if args.source is not None else default
@@ -250,9 +274,17 @@ def run(args):
         view = CameraView(PEKANBARU_REFERENCES)
     else:
         view = None
-    lane_map = (LaneMap(lanes=2) if pekanbaru else LaneMap()) if view is not None else None
+    if profile is not None:
+        view = profile.make_view()
+    lanes = profile.lanes if profile is not None else 2 if pekanbaru else 3
+    left_direction = profile.left_direction if profile is not None else (
+        "Away from camera" if pekanbaru else "Toward camera"
+    )
+    lane_map = LaneMap(lanes=lanes, left_direction=left_direction) if view is not None else None
+    tracker = LIVE_TRACKER if profile is not None else TRACKER
     identity = TrackIdentity()
-    capture = LatestCapture(source) if is_live else cv2.VideoCapture()
+    capture = (LatestCapture(source, arrival_timestamps=profile is not None and profile.arrival_timestamps)
+               if is_live else cv2.VideoCapture())
     inputs = live_frames(capture, args.fps or DEFAULT_LIVE_FPS) if is_live else file_frames(capture, source, args.fps)
     image_size = args.imgsz or (DEFAULT_LIVE_IMAGE_SIZE if is_live else DEFAULT_CLIP_IMAGE_SIZE)
     writer = None
@@ -269,10 +301,14 @@ def run(args):
     displayed_status = ""
     window_sized = False
     session = None
+    error = None
     try:
         if args.csv:
             session = SessionHistory(args.csv)
         for frame, timestamp, fps, generation, status in inputs:
+            if stop is not None and stop.is_set():
+                reason = "Camera session closed."
+                break
             if status:
                 previous_generation = None
             if frame is not None:
@@ -282,7 +318,9 @@ def run(args):
                 if model is None:
                     model = YOLO("yolo26n-seg.pt" if args.footprints else "yolo26n.pt")
                     if view is not None:
-                        if pekanbaru:
+                        if profile is not None:
+                            analytics = profile.make_analytics(width, height)
+                        elif pekanbaru:
                             analytics = RoadAnalytics(width, height, PEKANBARU_REGIONS,
                                                       section_metres=PEKANBARU_SECTION_METRES,
                                                       lanes_per_direction=2)
@@ -305,10 +343,10 @@ def run(args):
                     frame = aligned_frame
                 # Crop only when the road lines up with the calibrated view.
                 active_analytics = analytics if aligned else None
-                crop = 60 if pekanbaru else 100
+                crop = profile.crop if profile is not None else 60 if pekanbaru else 100
                 y_offset = round(height * crop / 480) if active_analytics is not None else 0
                 result = model.track(
-                    frame[y_offset:], persist=True, tracker=str(TRACKER), conf=0.1, imgsz=image_size,
+                    frame[y_offset:], persist=True, tracker=str(tracker), conf=0.1, imgsz=image_size,
                     classes=list(VEHICLE_GROUPS), device="cpu", verbose=False,
                 )[0]
                 display_height = max(PREVIEW_HEIGHT, height)
@@ -318,16 +356,26 @@ def run(args):
                 frames_with_tracks += annotate(
                     frame, result.boxes, active_analytics, timestamp, y_offset, session, identity,
                     result.masks.xy if result.masks is not None else None, panel=panel,
+                    road_only=profile is not None and profile.road_only,
+                    show_unconfirmed=profile is not None,
                 ) > 0
+                if observation_sink is not None:
+                    observation_sink(active_analytics.map_points.keys() if active_analytics is not None else None)
                 if not aligned:
                     draw_panel(panel, ["Calibrated analytics paused", "Camera view changed or is unclear."], 155)
                 if display_height != height:
                     frame = cv2.resize(frame, (round(width * display_height / height), display_height),
                                        interpolation=cv2.INTER_LINEAR)
-                if lane_map is not None:
-                    frame = lane_map.attach(frame, active_analytics, timestamp)
-                frame = cv2.hconcat([panel, frame])
+                lane_panel = lane_map.render(active_analytics, timestamp) if lane_map is not None else None
+                if frame_sink is not None:
+                    frame_sink((panel, frame, lane_panel), "" if aligned else "Road analytics paused")
                 frames += 1
+                if args.output or display:
+                    if lane_panel is not None:
+                        lane_panel = cv2.resize(lane_panel, (round(lane_panel.shape[1] * display_height /
+                                                                  lane_panel.shape[0]), display_height))
+                        frame = cv2.hconcat([frame, lane_panel])
+                    frame = cv2.hconcat([panel, frame])
                 if args.output:
                     rendered_size = frame.shape[1], frame.shape[0]
                     if writer is None:
@@ -336,6 +384,8 @@ def run(args):
                         if not writer.isOpened():
                             raise RuntimeError(f"Could not open the output video for writing: {args.output}")
                     writer.write(frame if rendered_size == output_size else cv2.resize(frame, output_size))
+            elif frame_sink is not None and status:
+                frame_sink(None, status)
             if display:
                 try:
                     if not window_open:
@@ -365,6 +415,11 @@ def run(args):
                     display = False
     except KeyboardInterrupt:
         reason = "Stopped by user."
+    except (OSError, RuntimeError, ValueError, cv2.error) as exc:
+        if frame_sink is None:
+            raise
+        error = str(exc)
+        frame_sink(None, error)
     finally:
         if is_live:
             capture.close()
@@ -377,6 +432,14 @@ def run(args):
         if session is not None:
             session.close()
 
+    report = {"frames": frames, "tracked_frames": frames_with_tracks, "recovered_ids": identity.recovered}
+    if error is not None:
+        report["error"] = error
+    if analytics is not None:
+        report["crossings"] = {side: dict(totals) for side, totals in analytics.totals.items()}
+        report["lane_changes"] = {side: sum(counts.values()) for side, counts in analytics.lane_changes.items()}
+    if frame_sink is not None:
+        return report
     print(f"{reason} Processed {frames} frames, {frames_with_tracks} with tracked vehicles.")
     if frames:
         print(f"Recovered {identity.recovered} tracking IDs after brief gaps.")
