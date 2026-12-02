@@ -9,45 +9,74 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 
+from lane_map import LaneMap
 from live_capture import LatestCapture
-from road_analytics import CameraView, LANES_PER_DIRECTION, RoadAnalytics
+from road_analytics import (
+    CameraView, FAIRFAX_REFERENCES, FAIRFAX_REGIONS, PEKANBARU_REFERENCES, PEKANBARU_REGIONS,
+    PEKANBARU_SECTION_METRES, RoadAnalytics,
+)
+from session_history import SessionHistory
+from track_identity import TrackIdentity
+from vehicle_footprint import footprint_from_contour
 
 
 VEHICLE_GROUPS = {2: "Car", 3: "Motorbike", 5: "Car", 7: "Car"}
 COLORS = {"Car": (80, 230, 80), "Motorbike": (0, 220, 255)}
 TRACKER = Path(__file__).with_name("bytetrack.yaml").resolve()
-DEFAULT_STREAM = "https://s52.nysdot.skyvdn.com/rtplive/R11_020/playlist.m3u8"
+DEFAULT_STREAM = "https://cctv.pekanbaru.go.id/hls/cam-10.200.16.4/index.m3u8"
+FAIRFAX_STREAM = "https://media-sfs5.vdotcameras.com/rtplive/NO0328/playlist_sfm4s.m3u8"
+CROSS_BRONX_STREAM = "https://s52.nysdot.skyvdn.com/rtplive/R11_020/playlist.m3u8"
 DEFAULT_LIVE_FPS = 6
 DEFAULT_LIVE_IMAGE_SIZE = 960
 DEFAULT_CLIP_IMAGE_SIZE = 640
+PREVIEW_HEIGHT = 600
+ANALYTICS_WIDTH = 520
+WINDOW_WIDTH = 1600
+WINDOW_TITLE = "Traffic analytics"
 
 
-def draw_panel(frame, rows, x, max_width, accent=(235, 235, 235)):
+def draw_panel(frame, rows, y, accent=(235, 235, 235)):
     font = cv2.FONT_HERSHEY_SIMPLEX
-    scale = 0.43
-    width = max(cv2.getTextSize(row, font, scale, 1)[0][0] for row in rows)
-    if width > max_width - 14:
-        scale *= (max_width - 14) / width
-    width = min(max_width, width + 14)
-    cv2.rectangle(frame, (x, 8), (x + width, 15 + len(rows) * 17), (25, 25, 25), cv2.FILLED)
+    x = 16
+    max_width = frame.shape[1] - x * 2
+    bottom = y + 16 + len(rows) * 23
+    cv2.rectangle(frame, (x, y), (x + max_width, bottom), (38, 38, 38), cv2.FILLED)
     for index, row in enumerate(rows):
-        cv2.putText(frame, row, (x + 7, 24 + index * 17), font, scale,
-                    accent if index == 0 else (235, 235, 235), 1, cv2.LINE_AA)
+        scale = 0.70 if index == 0 else 0.62
+        thickness = 2 if index == 0 else 1
+        width = cv2.getTextSize(row, font, scale, thickness)[0][0]
+        if width > max_width - 26:
+            scale *= (max_width - 26) / width
+        cv2.putText(frame, row, (x + 13, y + 24 + index * 23), font, scale,
+                    accent if index == 0 else (248, 248, 248), thickness, cv2.LINE_AA)
+    return bottom + 12
 
 
-def annotate(frame, boxes, analytics, timestamp, y_offset=0):
+def annotate(frame, boxes, analytics, timestamp, y_offset=0, session=None, identity=None, masks=None, panel=None):
     counts = dict.fromkeys(COLORS, 0)
-    tracks = []
+    detections = []
     if boxes is not None and boxes.is_track:
-        tracks = [
-            (track_id, VEHICLE_GROUPS[class_id], (x1, y1 + y_offset, x2, y2 + y_offset))
+        detections = [
+            (track_id, class_id, (x1, y1 + y_offset, x2, y2 + y_offset))
             for track_id, class_id, (x1, y1, x2, y2) in zip(
                 boxes.id.int().tolist(), boxes.cls.int().tolist(), boxes.xyxy.int().tolist()
             )
         ]
+    if identity is not None:
+        detections = identity.assign(detections, timestamp)
+    tracks = [(track_id, VEHICLE_GROUPS[class_id], coords) for track_id, class_id, coords in detections]
+    footprints = {}
+    if masks is not None and len(masks) == len(tracks):
+        for (track_id, _, _), contour in zip(tracks, masks):
+            footprint = footprint_from_contour(contour, y_offset)
+            if footprint is not None:
+                footprints[track_id] = footprint
     speeds = {}
     if analytics is not None:
-        direction_counts, speeds = analytics.measure(tracks, timestamp)
+        ground_points = {track_id: contact for track_id, (_, contact) in footprints.items()}
+        direction_counts, speeds = analytics.measure(tracks, timestamp, ground_points)
+        if session is not None:
+            session.observe(analytics, timestamp)
         lanes, directions = analytics.speed_summaries()
         flow = analytics.flow(timestamp)
         travel = analytics.travel_summary(timestamp)
@@ -58,31 +87,38 @@ def annotate(frame, boxes, analytics, timestamp, y_offset=0):
             cv2.line(frame, tuple(endpoints[0]), tuple(endpoints[1]), (255, 210, 50), 2)
 
     font = cv2.FONT_HERSHEY_SIMPLEX
+    label_scale = max(0.55, min(0.80, frame.shape[0] / 950))
     for track_id, group, (x1, y1, x2, y2) in tracks:
         counts[group] += 1
         color = COLORS[group]
+        if track_id in footprints:
+            contour, contact = footprints[track_id]
+            cv2.polylines(frame, [contour], True, color, 1, cv2.LINE_AA)
+            cv2.circle(frame, tuple(map(round, contact)), 3, (255, 255, 255), cv2.FILLED, cv2.LINE_AA)
         cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
         label = f"{group} #{track_id}"
         if track_id in speeds:
             label += f" | ~{speeds[track_id]:.0f} mph"
-        (text_width, text_height), baseline = cv2.getTextSize(label, font, 0.5, 1)
+        (text_width, text_height), baseline = cv2.getTextSize(label, font, label_scale, 1)
         label_x = max(0, min(x1, frame.shape[1] - text_width - 6))
         label_y = max(text_height + 3, y1 - baseline - 3)
         cv2.rectangle(
             frame, (label_x, label_y - text_height - 3),
             (label_x + text_width + 6, label_y + baseline), (25, 25, 25), cv2.FILLED,
         )
-        cv2.putText(frame, label, (label_x + 3, label_y), font, 0.5, color, 1, cv2.LINE_AA)
+        cv2.putText(frame, label, (label_x + 3, label_y), font, label_scale, (255, 255, 255), 1, cv2.LINE_AA)
 
+    if panel is None:
+        return len(tracks)
     if analytics is None:
-        draw_panel(frame, [f"{group}s: {count}" for group, count in counts.items()], 8, frame.shape[1] - 16)
+        draw_panel(panel, ["Visible vehicles", *(f"{group}s: {count}" for group, count in counts.items())], 56)
     else:
-        width = frame.shape[1] // 2
-        for index, (direction, group_counts) in enumerate(direction_counts.items()):
+        panel_y = 56
+        for direction, group_counts in direction_counts.items():
             rows = []
             recent = flow[direction]
             total = sum(analytics.totals[direction].values())
-            status = "No speed data"
+            status = "No speed data" if analytics.metric_calibrated else "Speed calibration unavailable"
             distribution = "Speed bins: --"
             if direction in directions:
                 _, count, status, p85, bins = directions[direction]
@@ -96,17 +132,41 @@ def annotate(frame, boxes, analytics, timestamp, y_offset=0):
             else:
                 rows.append("Travel time (5m): awaiting completed trips")
             rows.append(distribution)
-            for lane in range(LANES_PER_DIRECTION):
+            changes = analytics.lane_changes[direction]
+            if changes:
+                most = max(changes.values())
+                pairs = ", ".join(f"L{old + 1}>L{new + 1}" for old, new in sorted(changes) if changes[old, new] == most)
+                rows.append(f"Lane changes: {sum(changes.values())} | Top: {pairs} ({most})")
+            else:
+                rows.append("Lane changes: 0")
+            spillback_lanes = []
+            for lane in range(analytics.lanes_per_direction):
                 cars, bikes = (recent[lane, group] for group in COLORS)
-                label = f"L{lane + 1}  {cars}C/{bikes}B crossed (60s)"
+                queued, spillback = analytics.queues.get((direction, lane), (0, False))
+                label = f"L{lane + 1}  {cars}C/{bikes}B (60s)"
+                if analytics.metric_calibrated:
+                    label += f"  Q:{queued}"
+                if spillback:
+                    spillback_lanes.append(f"L{lane + 1}")
                 if (direction, lane) in lanes:
                     speed, count, lane_status, _, _ = lanes[direction, lane]
                     label += f" | {speed:.0f} mph, {lane_status} ({count})"
-                else:
+                elif analytics.metric_calibrated:
                     label += " | -- mph"
                 rows.append(label)
+            if spillback_lanes:
+                rows.append(f"Possible spillback: {', '.join(spillback_lanes)}")
+            waves = [
+                f"L{lane + 1} {abs(wave.speed_mps) * 2.237:.1f} mph"
+                for (side, lane), wave in sorted(analytics.shockwaves.waves.items())
+                if side == direction
+            ]
+            if waves:
+                rows.append(f"Upstream wave: {', '.join(waves)}")
+            elif analytics.metric_calibrated:
+                rows.append("Upstream wave: no reliable signal")
             accent = (100, 140, 255) if status.startswith("Congested") else (130, 230, 245)
-            draw_panel(frame, rows, width * index + 8, width - 16, accent)
+            panel_y = draw_panel(panel, rows, panel_y, accent)
     return len(tracks)
 
 
@@ -163,7 +223,8 @@ def reset_tracker(model):
 
 def run(args):
     cv2.setNumThreads(1)
-    source = args.source if args.source is not None else DEFAULT_STREAM
+    default = CROSS_BRONX_STREAM if args.cross_bronx else FAIRFAX_STREAM if args.fairfax else DEFAULT_STREAM
+    source = args.source if args.source is not None else default
     if source.isdecimal():
         source = int(source)
     is_stream = isinstance(source, str) and urlsplit(source).scheme.lower() in {
@@ -177,7 +238,20 @@ def run(args):
         ):
             raise RuntimeError("Choose an output path different from the input video.")
 
-    view = CameraView() if source == DEFAULT_STREAM or args.cross_bronx else None
+    fairfax = args.fairfax or source == FAIRFAX_STREAM
+    pekanbaru = args.pekanbaru or source == DEFAULT_STREAM
+    if args.cross_bronx or source == CROSS_BRONX_STREAM:
+        view = CameraView()
+        fairfax = pekanbaru = False
+    elif fairfax:
+        view = CameraView(FAIRFAX_REFERENCES, reference_top=58)
+        pekanbaru = False
+    elif pekanbaru:
+        view = CameraView(PEKANBARU_REFERENCES)
+    else:
+        view = None
+    lane_map = (LaneMap(lanes=2) if pekanbaru else LaneMap()) if view is not None else None
+    identity = TrackIdentity()
     capture = LatestCapture(source) if is_live else cv2.VideoCapture()
     inputs = live_frames(capture, args.fps or DEFAULT_LIVE_FPS) if is_live else file_frames(capture, source, args.fps)
     image_size = args.imgsz or (DEFAULT_LIVE_IMAGE_SIZE if is_live else DEFAULT_CLIP_IMAGE_SIZE)
@@ -193,65 +267,101 @@ def run(args):
     calibrated = False
     status_canvas = np.zeros((240, 640, 3), dtype=np.uint8)
     displayed_status = ""
+    window_sized = False
+    session = None
     try:
+        if args.csv:
+            session = SessionHistory(args.csv)
         for frame, timestamp, fps, generation, status in inputs:
             if status:
                 previous_generation = None
             if frame is not None:
+                if session is not None:
+                    session.advance(timestamp, fps)
                 height, width = frame.shape[:2]
                 if model is None:
-                    model = YOLO("yolo26n.pt")
+                    model = YOLO("yolo26n-seg.pt" if args.footprints else "yolo26n.pt")
                     if view is not None:
-                        analytics = RoadAnalytics(width, height)
-                    if args.output:
-                        output_size = width, height
-                        writer = cv2.VideoWriter(str(args.output), cv2.VideoWriter_fourcc(*"mp4v"), fps, output_size)
-                        if not writer.isOpened():
-                            raise RuntimeError(f"Could not open the output video for writing: {args.output}")
-                aligned = view is None or view.check(frame)
+                        if pekanbaru:
+                            analytics = RoadAnalytics(width, height, PEKANBARU_REGIONS,
+                                                      section_metres=PEKANBARU_SECTION_METRES,
+                                                      lanes_per_direction=2)
+                        elif fairfax:
+                            analytics = RoadAnalytics(width, height, FAIRFAX_REGIONS, metric_calibrated=False)
+                        else:
+                            analytics = RoadAnalytics(width, height)
+                aligned_frame = frame if view is None else view.align(frame)
+                aligned = aligned_frame is not None
                 if generation != previous_generation or calibrated != aligned:
                     reset_tracker(model)
+                    identity.reset()
                     if analytics is not None:
                         analytics.reset_tracks()
+                        lane_map.reset()
                 if analytics is not None:
                     analytics.resize(width, height)
                 previous_generation, calibrated = generation, aligned
                 if aligned:
-                    # The skyline is above the calibrated road and adds pixels
-                    # to every YOLO pass. Keep road detail at the same input size.
-                    y_offset = round(height * 100 / 480) if analytics is not None else 0
-                    result = model.track(
-                        frame[y_offset:], persist=True, tracker=str(TRACKER), conf=0.1, imgsz=image_size,
-                        classes=list(VEHICLE_GROUPS), device="cpu", verbose=False,
-                    )[0]
-                    frames_with_tracks += annotate(frame, result.boxes, analytics, timestamp, y_offset) > 0
-                else:
-                    cv2.rectangle(frame, (8, 8), (435, 40), (25, 25, 25), cv2.FILLED)
-                    cv2.putText(frame, "Camera view changed or unclear. Analytics paused.",
-                                (16, 29), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (255, 255, 255), 1, cv2.LINE_AA)
+                    frame = aligned_frame
+                # Crop only when the road lines up with the calibrated view.
+                active_analytics = analytics if aligned else None
+                crop = 60 if pekanbaru else 100
+                y_offset = round(height * crop / 480) if active_analytics is not None else 0
+                result = model.track(
+                    frame[y_offset:], persist=True, tracker=str(TRACKER), conf=0.1, imgsz=image_size,
+                    classes=list(VEHICLE_GROUPS), device="cpu", verbose=False,
+                )[0]
+                display_height = max(PREVIEW_HEIGHT, height)
+                panel = np.full((display_height, ANALYTICS_WIDTH, 3), 25, dtype=np.uint8)
+                cv2.putText(panel, "Traffic analytics", (16, 37), cv2.FONT_HERSHEY_SIMPLEX,
+                            0.86, (248, 248, 248), 2, cv2.LINE_AA)
+                frames_with_tracks += annotate(
+                    frame, result.boxes, active_analytics, timestamp, y_offset, session, identity,
+                    result.masks.xy if result.masks is not None else None, panel=panel,
+                ) > 0
+                if not aligned:
+                    draw_panel(panel, ["Calibrated analytics paused", "Camera view changed or is unclear."], 155)
+                if display_height != height:
+                    frame = cv2.resize(frame, (round(width * display_height / height), display_height),
+                                       interpolation=cv2.INTER_LINEAR)
+                if lane_map is not None:
+                    frame = lane_map.attach(frame, active_analytics, timestamp)
+                frame = cv2.hconcat([panel, frame])
                 frames += 1
-                if writer is not None:
-                    writer.write(frame if (width, height) == output_size else cv2.resize(frame, output_size))
+                if args.output:
+                    rendered_size = frame.shape[1], frame.shape[0]
+                    if writer is None:
+                        output_size = tuple(dimension + dimension % 2 for dimension in rendered_size)
+                        writer = cv2.VideoWriter(str(args.output), cv2.VideoWriter_fourcc(*"mp4v"), fps, output_size)
+                        if not writer.isOpened():
+                            raise RuntimeError(f"Could not open the output video for writing: {args.output}")
+                    writer.write(frame if rendered_size == output_size else cv2.resize(frame, output_size))
             if display:
                 try:
-                    if frame is not None:
-                        cv2.imshow("Traffic analytics", frame)
+                    if not window_open:
+                        cv2.namedWindow(WINDOW_TITLE, cv2.WINDOW_NORMAL)
+                        cv2.resizeWindow(WINDOW_TITLE, WINDOW_WIDTH, PREVIEW_HEIGHT)
                         window_open = True
+                    if frame is not None:
+                        if not window_sized:
+                            preview_height = round(frame.shape[0] * WINDOW_WIDTH / frame.shape[1])
+                            cv2.resizeWindow(WINDOW_TITLE, WINDOW_WIDTH, preview_height)
+                            window_sized = True
+                        cv2.imshow(WINDOW_TITLE, frame)
                         displayed_status = ""
                     elif status and status != displayed_status:
                         status_canvas.fill(0)
                         cv2.putText(status_canvas, status, (20, 120), cv2.FONT_HERSHEY_SIMPLEX,
                                     0.6, (255, 255, 255), 1, cv2.LINE_AA)
-                        cv2.imshow("Traffic analytics", status_canvas)
-                        window_open = True
+                        cv2.imshow(WINDOW_TITLE, status_canvas)
                         displayed_status = status
                     if cv2.waitKey(1) & 0xFF == ord("q"):
                         reason = "Stopped by user."
                         break
                 except cv2.error:
-                    if args.output is None:
+                    if args.output is None and args.csv is None:
                         raise RuntimeError("OpenCV display unavailable. Use --no-display --output output.mp4.") from None
-                    print("OpenCV display unavailable. Continuing to write the output video.", file=sys.stderr)
+                    print("OpenCV display unavailable. Continuing to save the requested output.", file=sys.stderr)
                     display = False
     except KeyboardInterrupt:
         reason = "Stopped by user."
@@ -264,17 +374,23 @@ def run(args):
             writer.release()
         if window_open:
             cv2.destroyAllWindows()
+        if session is not None:
+            session.close()
 
     print(f"{reason} Processed {frames} frames, {frames_with_tracks} with tracked vehicles.")
+    if frames:
+        print(f"Recovered {identity.recovered} tracking IDs after brief gaps.")
     if args.output and frames:
         print(f"Saved annotated video to {args.output}")
+    if session is not None:
+        print(f"Saved session history to {args.csv}")
 
 
 def main():
     parser = argparse.ArgumentParser(description="Detect and track vehicles on CPU.")
     parser.add_argument(
         "source", nargs="?",
-        help="Video path, direct stream URL, or webcam index (default: Cross Bronx Expressway live feed)",
+        help="Video path, direct stream URL, or webcam index (default: Pekanbaru live feed)",
     )
     parser.add_argument(
         "--fps", type=float,
@@ -285,17 +401,27 @@ def main():
         help=f"YOLO input size (default: {DEFAULT_LIVE_IMAGE_SIZE} live, {DEFAULT_CLIP_IMAGE_SIZE} for files)",
     )
     parser.add_argument("--output", type=Path, help="Save annotated frames to an MP4 file")
-    parser.add_argument("--cross-bronx", action="store_true", help="Apply the Arthur Avenue calibration to a recording")
+    parser.add_argument("--csv", type=Path, help="Save minute summaries from a calibrated source to a new CSV")
+    cameras = parser.add_mutually_exclusive_group()
+    cameras.add_argument("--cross-bronx", action="store_true", help="Use the Arthur Avenue feed or its matching recording")
+    cameras.add_argument("--fairfax", action="store_true", help="Use the Fairfax feed or its matching recording")
+    cameras.add_argument("--pekanbaru", action="store_true", help="Apply Pekanbaru camera geometry to a matching recording")
+    parser.add_argument("--footprints", action="store_true", help="Use segmentation masks for vehicle ground contacts")
     parser.add_argument("--no-display", action="store_true", help="Skip the OpenCV preview window")
     args = parser.parse_args()
     if args.fps is not None and (not math.isfinite(args.fps) or args.fps < 1):
         parser.error("--fps must be a finite number of at least 1")
     if args.imgsz is not None and (args.imgsz < 32 or args.imgsz % 32):
         parser.error("--imgsz must be a positive multiple of 32")
-    if args.no_display and not args.output:
-        parser.error("--no-display requires --output")
+    if args.no_display and not (args.output or args.csv):
+        parser.error("--no-display requires --output or --csv")
     if args.output and args.output.suffix.lower() != ".mp4":
         parser.error("--output must end in .mp4")
+    if args.csv and args.csv.suffix.lower() != ".csv":
+        parser.error("--csv must end in .csv")
+    if (args.csv and args.source not in (None, DEFAULT_STREAM, CROSS_BRONX_STREAM, FAIRFAX_STREAM)
+            and not (args.cross_bronx or args.fairfax or args.pekanbaru)):
+        parser.error("--csv requires a supported camera or a matching recording with its calibration flag")
     try:
         run(args)
     except (OSError, RuntimeError, ValueError, cv2.error) as error:

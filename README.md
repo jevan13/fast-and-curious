@@ -1,6 +1,10 @@
 # Fast and Curious
 
-CPU-based traffic analytics for the [Cross Bronx Expressway camera at Arthur Avenue](https://511ny.org/map/Cctv/5482). The app tracks cars, buses, and trucks as **Cars**, and motorcycles as **Motorbikes**.
+CPU-based live traffic analytics with vehicle tracking, lane-level metrics, and a bird's-eye map. The default feed shows Soekarno Hatta–Arifin Ahmad in Pekanbaru, Indonesia. **Cars** includes cars, buses, and trucks. **Motorbikes** includes motorcycles. [Pekanbaru camera directory](https://cctv.pekanbaru.go.id/cam)
+
+![Live Pekanbaru preview with directional analytics on the left, tracked vehicle footage in the center, and a bird’s-eye lane map on the right](docs/images/live-traffic-preview.jpg)
+
+*Live Pekanbaru preview. Green boxes mark cars, yellow boxes mark motorbikes, blue lines count crossings, and pink lines time trips.*
 
 ## Run
 
@@ -12,22 +16,47 @@ python -m venv .venv
 .\.venv\Scripts\python.exe main.py
 ```
 
-Press **q** to quit. On macOS or Linux, use `.venv/bin/python`. Ultralytics downloads `yolo26n.pt` if needed. For a lighter preview, add `--fps 5 --imgsz 768`.
+Press **q** to quit. On macOS or Linux, use `.venv/bin/python`. Model weights download on first use if needed.
 
 ```powershell
-.\.venv\Scripts\python.exe main.py traffic.mp4 --no-display --output output.mp4
+# Save minute-by-minute summaries from the live feed
+.\.venv\Scripts\python.exe main.py --csv session.csv
+
+# Record a matched Pekanbaru clip with vehicle outlines and analytics
+.\.venv\Scripts\python.exe main.py pekanbaru.mp4 --pekanbaru --footprints --no-display --output output.mp4
 ```
 
-You can also pass a direct HLS, HTTP video, or RTSP URL, or use `0` for a webcam. Add `--cross-bronx` to recordings from the same Arthur Avenue view to enable calibrated analytics.
+Pass a direct HLS, HTTP video, or RTSP URL, a local video path, or `0` for a webcam. Use `--fairfax` or `--cross-bronx` to open those cameras or apply their profiles to matching recordings. For a lighter preview, add `--fps 5 --imgsz 768`.
 
 ## Features
 
-- **Flow.** The blue lines count each track once in its direction of travel. The overlay shows visible vehicles, total crossings by direction, and crossings by lane and vehicle group over the past 60 seconds.
-- **Travel time.** The first pink line starts the timer and the second stops it for the same tracking ID. Each direction shows the five-minute median, 90th percentile, and completed trip count.
-- **Speed and congestion.** Vehicle speeds appear above the boxes. The panels show lane medians and sample counts, directional speed bands and P85, and congestion by lane and direction. Congestion labels require at least three recent vehicles.
+| Feature | What the app shows |
+| --- | --- |
+| Vehicle tracking | Class, tracking ID, and estimated speed above each box. Optional segmentation adds vehicle contours and a road-contact point. |
+| Flow and travel time | Current vehicle counts, running crossing totals by direction, 60-second crossings by lane and vehicle group, and five-minute median and P90 trip times. |
+| Lane changes and occupancy | Confirmed transitions, recent vehicle trails, and a 30-second occupancy heatmap in the side-by-side lane map. |
+| Congestion and queues | Speed distributions, congestion by lane and direction, estimated queue length, and possible spillback. An upstream shockwave is shown when the data supports a fit. |
+| Session history | CSV summaries by minute and direction, including the final partial minute. Saved MP4s include the analytics and lane map. |
 
-## How it works
+![Close-up of the live two-direction lane map, showing vehicle IDs, trails, counting lines, and the occupancy heatmap](docs/images/lane-map-detail.jpg)
 
-- **Python, OpenCV, NumPy, and Ultralytics.** OpenCV reads and draws video, YOLO26n detects vehicles, and ByteTrack maintains IDs across frames.
-- **Perspective calibration.** A homography maps the bottom center of each box to the road plane. The app estimates speed from the median of timed movements, with light smoothing from similarly moving vehicles in the same lane. Distances use nominal lane markings, so speeds are approximate. [FHWA marking guidance](https://mutcd.fhwa.dot.gov/pdfs/11th_Edition/mutcd11thedition.pdf#page=578)
-- **Live performance and recovery.** Capture keeps the newest frame for inference at up to 6 FPS. YOLO skips the skyline in the calibrated view. ORB landmark matching pauses analytics if the view changes, and the reader retries dropped connections.
+*Lane map detail. Warmer cells were occupied for a larger share of observed time. Orange vehicle markers indicate confirmed lane changes.*
+
+## Implementation logic
+
+1. **Capture and align.** OpenCV reads the newest live frame for inference at up to 6 FPS. ORB matches static landmarks, and a RANSAC affine fit corrects small camera shifts. An unclear or changed view pauses calibrated metrics while vehicle detection continues.
+2. **Detect and track.** Ultralytics YOLO26n detects vehicles and ByteTrack links them across frames. Motion prediction and box overlap recover clear ID matches after brief gaps. With `--footprints`, YOLO26n segmentation estimates ground contact from the mask’s lower edge. Regular detection uses the box’s bottom center.
+3. **Project onto the road.** A NumPy/OpenCV homography maps each contact point into a road coordinate system. Crossings follow the same ID through the blue line. Trip timing follows it between both pink lines. Lane changes require 0.7 seconds inside the adjacent lane.
+4. **Aggregate trajectories.** The app smooths speed over recent movement, weights occupancy by elapsed video time, and estimates upstream shockwave speed from the times and locations where vehicles slow down in the same lane.
+
+Pekanbaru models two monitored lanes per direction. Its provisional 32 m road scale makes speed readings approximate. Fairfax supports the lane map, crossing counts, and travel time. Distance-based metrics require a matching distance calibration.
+
+## Tracker benchmark
+
+Run the same labeled clips through ByteTrack, ByteTrack with motion recovery, and BoT-SORT ReID. The benchmark uses one-to-one box matches at IoU ≥ 0.50 and records matched boxes, ID switches, optional occlusion-pair continuity, and CPU processing times.
+
+```powershell
+.\.venv\Scripts\python.exe benchmark_tracking.py .venv/tracking-quality-labels.json
+```
+
+Place the label JSON next to its matching clips. Each optional occlusion pair has two `endpoints` entries of the form `[seconds, [x1, y1, x2, y2]]`.

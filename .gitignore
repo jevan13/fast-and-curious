@@ -1,5 +1,9 @@
 .venv/
 __pycache__/
 yolo26n.pt
+yolo26n-seg.pt
+yolo26n-cls.pt
 traffic.mp4
 output.mp4
+session.csv
+tracker-benchmark.json
