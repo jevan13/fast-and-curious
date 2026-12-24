@@ -18,7 +18,7 @@ from main import run
 
 FPS = 5
 IMAGE_SIZE = 768
-OUTPUT = Path(__file__).with_name("web") / "camera-ranking.json"
+OUTPUT = Path(__file__).with_name("outputs") / "camera-ranking.json"
 
 
 def capture_clip(camera, path, frames_required):
@@ -108,6 +108,7 @@ def rank(seconds, output):
         previous = tracks
         label = "Unranked" if tracks is None else f"#{place} · {tracks} tracks"
         print(f"{CAMERAS[row['id']].city:18} {label}")
+    output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps({
         "sampled_at": sampled_at, "sample_seconds": seconds, "fps": FPS, "image_size": IMAGE_SIZE,
         "cameras": results,

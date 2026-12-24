@@ -2,44 +2,85 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=1100">
   <meta name="description" content="Explore public traffic cameras and see vehicle tracking and lane analytics.">
   <title>Fast &amp; Curious | Traffic Globe</title>
+  <link rel="icon" href="/apex.svg">
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="camera" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="M18 10l5-4v12l-5-4z"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></symbol>
+    <symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V10m8 10V3m8 17v-7" stroke-width="4"/></symbol>
+    <symbol id="road" viewBox="0 0 24 24"><path d="M6 3 2 21M18 3l4 18M12 3v4m0 3v4m0 3v4"/></symbol>
+  </svg>
   <header class="masthead">
-    <a href="#" class="brand"><span>Fast <b>&amp;</b> Curious</span></a>
-    <span class="mast-label">Traffic camera explorer</span>
+    <a href="#" class="brand"><img src="/apex.svg" alt="Fast &amp; Curious"></a>
+    <div class="clock"><svg><use href="#world"/></svg><time id="utc"></time></div>
   </header>
   <main>
     <section id="explorer" class="explorer" aria-labelledby="explore-title">
+      <div class="directory">
+        <div class="hero">
+          <h1 id="explore-title">Fast <span>&amp;</span> Curious</h1>
+          <p>Traffic computer vision</p>
+        </div>
+        <div class="list-head"><h2 id="list-title">All cameras</h2><span id="camera-count"></span></div>
+        <nav id="locations" aria-labelledby="list-title"></nav>
+        <p id="explorer-status" role="status"></p>
+      </div>
       <div class="stage" id="stage">
+        <div class="orbit"></div>
         <canvas id="earth" tabindex="0" aria-label="Interactive Earth. Drag or use arrow keys to rotate."></canvas>
         <div id="markers" class="markers"></div>
-        <p class="hint">Drag to rotate</p>
-      </div>
-      <div class="directory">
-        <h1 id="explore-title">Traffic around <br>the world</h1>
-        <p>Choose a camera on the globe or from the list.</p>
-        <p id="ranking-note" hidden></p>
-        <nav id="locations" aria-label="Camera locations"></nav>
-        <p id="explorer-status" role="status"></p>
+        <div class="controls">
+          <button id="west" aria-label="Rotate west"><svg><use href="#arrow"/></svg></button>
+          <button id="reset" title="Reset globe position"><svg><use href="#world"/></svg> Drag to rotate</button>
+          <button id="east" aria-label="Rotate east"><svg><use href="#arrow"/></svg></button>
+        </div>
       </div>
     </section>
     <section id="dashboard" hidden aria-labelledby="camera-title">
       <div class="dashboard-header">
-        <a href="#" class="back">Back to globe</a>
+        <a href="#" class="back" aria-label="Back to globe" title="Back to globe"><svg><use href="#arrow"/></svg></a>
         <div><h1 id="camera-title"></h1><p id="camera-road"></p></div>
-        <p id="feed-status" role="status"></p>
+        <label class="camera-switcher" for="camera-select">Switch camera
+          <select id="camera-select"></select>
+        </label>
+        <div class="feed-info"><p id="feed-status" role="status"></p>
+          <p id="frame-age" title="Time since this browser received a new processed frame. This does not measure the source camera’s delay.">Waiting for first frame</p>
+        </div>
       </div>
       <div class="panels">
-        <article><h2>Traffic analytics</h2><img id="analytics" alt="Directional traffic counts and metrics"></article>
-        <article><h2>Camera feed</h2><img id="video" alt="Traffic footage with vehicle tracks"></article>
-        <article><h2>Bird’s-eye lane map</h2><img id="lanes" alt="Top-down map showing vehicles and lane occupancy"></article>
+        <article class="traffic">
+          <h2><svg><use href="#chart"/></svg>Traffic analytics</h2>
+          <div id="analytics"></div>
+        </article>
+        <div class="center">
+          <article class="feed">
+            <h2><svg class="solid"><use href="#camera"/></svg>Camera feed</h2>
+            <div class="video-stage">
+              <img id="video" alt="Traffic footage with vehicle tracks">
+              <div id="connection" class="connection" role="status" aria-live="polite" hidden>
+                <svg class="connection-icon"><use href="#camera"/></svg>
+                <p id="connection-title"></p>
+                <p id="connection-message"></p>
+                <button id="retry" type="button" hidden>Retry connection</button>
+              </div>
+            </div>
+            <div class="legend"><span>Count line</span><span>Travel section</span></div>
+          </article>
+        </div>
+        <article class="map">
+          <h2><svg><use href="#road"/></svg>Lane map</h2>
+          <img id="lanes" alt="Bird’s-eye view of vehicle positions and lane occupancy">
+        </article>
       </div>
       <footer><a id="provider" target="_blank" rel="noopener"></a><p id="scale-note"></p></footer>
+      <div id="details"></div>
     </section>
   </main>
 </body>

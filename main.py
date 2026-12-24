@@ -54,7 +54,7 @@ def draw_panel(frame, rows, y, accent=(235, 235, 235)):
 
 
 def annotate(frame, boxes, analytics, timestamp, y_offset=0, session=None, identity=None, masks=None, panel=None,
-             road_only=False, show_unconfirmed=False):
+             road_only=False, show_unconfirmed=False, stats=None):
     counts = dict.fromkeys(COLORS, 0)
     detections = []
     unconfirmed = []
@@ -112,6 +112,10 @@ def annotate(frame, boxes, analytics, timestamp, y_offset=0, session=None, ident
 
     font = cv2.FONT_HERSHEY_SIMPLEX
     label_scale = max(0.55, min(0.80, frame.shape[0] / 950))
+    label_rects = []
+    if stats is not None:
+        # Small source frames are enlarged in the browser.
+        label_scale = max(0.34, min(label_scale, frame.shape[1] / 950))
     for track_id, group, (x1, y1, x2, y2) in tracks + unconfirmed:
         counts[group] += 1
         color = COLORS[group]
@@ -126,17 +130,32 @@ def annotate(frame, boxes, analytics, timestamp, y_offset=0, session=None, ident
         (text_width, text_height), baseline = cv2.getTextSize(label, font, label_scale, 1)
         label_x = max(0, min(x1, frame.shape[1] - text_width - 6))
         label_y = max(text_height + 3, y1 - baseline - 3)
+        if stats is not None:
+            # Try above and below the vehicle before stacking crowded labels.
+            step = text_height + baseline + 5
+            below = y2 + text_height + 5
+            right = label_x + text_width + 6
+            for candidate in (label_y, below, label_y - step, below + step):
+                if candidate < text_height + 3 or candidate + baseline >= frame.shape[0]:
+                    continue
+                if all(right < left or label_x > edge or abs(candidate - y) >= step
+                       for left, edge, y in label_rects):
+                    label_y = candidate
+                    break
+            label_rects.append((label_x, right, label_y))
         cv2.rectangle(
             frame, (label_x, label_y - text_height - 3),
             (label_x + text_width + 6, label_y + baseline), (25, 25, 25), cv2.FILLED,
         )
         cv2.putText(frame, label, (label_x + 3, label_y), font, label_scale, (255, 255, 255), 1, cv2.LINE_AA)
 
-    if panel is None:
+    if stats is not None:
+        stats.update(counts=counts, directions=[])
+    elif panel is None:
         return len(tracks)
-    if analytics is None:
+    if analytics is None and panel is not None:
         draw_panel(panel, ["Visible vehicles", *(f"{group}s: {count}" for group, count in counts.items())], 56)
-    else:
+    elif analytics is not None:
         panel_y = 56
         for direction, group_counts in direction_counts.items():
             rows = []
@@ -190,7 +209,14 @@ def annotate(frame, boxes, analytics, timestamp, y_offset=0, session=None, ident
             elif analytics.metric_calibrated:
                 rows.append("Upstream wave: no reliable signal")
             accent = (100, 140, 255) if status.startswith("Congested") else (130, 230, 245)
-            panel_y = draw_panel(panel, rows, panel_y, accent)
+            if stats is not None:
+                stats["directions"].append({
+                    "name": direction, "passed": int(total), "counts": {group: group_counts[group] for group in COLORS},
+                    "median": round(float(directions[direction][0])) if direction in directions else None,
+                    "condition": status, "details": rows[2:],
+                })
+            if panel is not None:
+                panel_y = draw_panel(panel, rows, panel_y, accent)
     return len(tracks)
 
 
@@ -245,7 +271,7 @@ def reset_tracker(model):
         tracker.reset()
 
 
-def run(args, *, frame_sink=None, stop=None, profile=None, observation_sink=None):
+def run(args, *, frame_sink=None, stop=None, profile=None, observation_sink=None, web_stats=False):
     cv2.setNumThreads(1)
     default = CROSS_BRONX_STREAM if args.cross_bronx else FAIRFAX_STREAM if args.fairfax else DEFAULT_STREAM
     source = args.source if args.source is not None else default
@@ -350,25 +376,28 @@ def run(args, *, frame_sink=None, stop=None, profile=None, observation_sink=None
                     classes=list(VEHICLE_GROUPS), device="cpu", verbose=False,
                 )[0]
                 display_height = max(PREVIEW_HEIGHT, height)
-                panel = np.full((display_height, ANALYTICS_WIDTH, 3), 25, dtype=np.uint8)
-                cv2.putText(panel, "Traffic analytics", (16, 37), cv2.FONT_HERSHEY_SIMPLEX,
-                            0.86, (248, 248, 248), 2, cv2.LINE_AA)
+                stats = {} if web_stats else None
+                panel = None
+                if not web_stats or display or args.output:
+                    panel = np.full((display_height, ANALYTICS_WIDTH, 3), 25, dtype=np.uint8)
+                    cv2.putText(panel, "Traffic analytics", (16, 37), cv2.FONT_HERSHEY_SIMPLEX,
+                                0.86, (248, 248, 248), 2, cv2.LINE_AA)
                 frames_with_tracks += annotate(
                     frame, result.boxes, active_analytics, timestamp, y_offset, session, identity,
                     result.masks.xy if result.masks is not None else None, panel=panel,
                     road_only=profile is not None and profile.road_only,
-                    show_unconfirmed=profile is not None,
+                    show_unconfirmed=profile is not None, stats=stats,
                 ) > 0
                 if observation_sink is not None:
                     observation_sink(active_analytics.map_points.keys() if active_analytics is not None else None)
-                if not aligned:
+                if not aligned and panel is not None:
                     draw_panel(panel, ["Calibrated analytics paused", "Camera view changed or is unclear."], 155)
                 if display_height != height:
                     frame = cv2.resize(frame, (round(width * display_height / height), display_height),
                                        interpolation=cv2.INTER_LINEAR)
                 lane_panel = lane_map.render(active_analytics, timestamp) if lane_map is not None else None
                 if frame_sink is not None:
-                    frame_sink((panel, frame, lane_panel), "" if aligned else "Road analytics paused")
+                    frame_sink((stats if web_stats else panel, frame, lane_panel), "" if aligned else "Road analytics paused")
                 frames += 1
                 if args.output or display:
                     if lane_panel is not None:
