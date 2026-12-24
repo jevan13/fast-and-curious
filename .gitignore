@@ -1,10 +1,20 @@
+# Local Python environments and caches
 .venv/
 __pycache__/
-yolo26n.pt
-yolo26n-seg.pt
-yolo26n-cls.pt
-traffic.mp4
-output.mp4
-session.csv
-tracker-benchmark.json
-evaluation-report.csv
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Local settings
+.env
+.env.*
+!.env.example
+
+# Downloaded model weights and local video inputs/outputs
+/yolo*.pt
+/*.mp4
+/outputs/
+
+# Generated session and evaluation reports
+/*.csv
+/tracker-benchmark.json

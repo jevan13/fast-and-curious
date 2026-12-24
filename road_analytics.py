@@ -36,8 +36,9 @@ QUEUE_GAP_METRES = 15
 SPILLBACK_METRES = 8
 LANE_CHANGE_SECONDS = 0.7
 LANE_CHANGE_MARGIN = 0.15
-REFERENCE_PATH = Path(__file__).with_name("arthur-avenue-reference.jpg")
-FAIRFAX_REFERENCES = tuple(Path(__file__).with_name(f"fairfax-{light}-reference.jpg") for light in ("day", "night"))
+DESKTOP_REFERENCES = Path(__file__).with_name("camera_references") / "desktop"
+REFERENCE_PATH = DESKTOP_REFERENCES / "arthur-avenue.jpg"
+FAIRFAX_REFERENCES = tuple(DESKTOP_REFERENCES / f"fairfax-{light}.jpg" for light in ("day", "night"))
 # Fairfax reference points are normalized from the source's 320 x 240 frame.
 FAIRFAX_REGIONS = {
     direction: tuple((x * 720 / 320, y * 480 / 240) for x, y in points)
@@ -46,7 +47,7 @@ FAIRFAX_REGIONS = {
         "Away from camera": ((96, 67), (108, 80), (319, 123), (319, 91)),
     }.items()
 }
-PEKANBARU_REFERENCES = (Path(__file__).with_name("pekanbaru-reference.jpg"),)
+PEKANBARU_REFERENCES = (DESKTOP_REFERENCES / "pekanbaru.jpg",)
 # Provisional visual calibration of the straight approaches, before the junction.
 PEKANBARU_SECTION_METRES = 32.0
 PEKANBARU_REGIONS = {
@@ -59,24 +60,30 @@ PEKANBARU_REGIONS = {
 
 
 class CameraView:
-    def __init__(self, references=(REFERENCE_PATH,), reference_top=10):
+    def __init__(self, references=(REFERENCE_PATH,), reference_top=10, landmark_regions=()):
         self.detector = cv2.ORB_create(nfeatures=550, edgeThreshold=12, fastThreshold=12)
         self.matcher = cv2.BFMatcher(cv2.NORM_HAMMING)
         self.references = []
         self.reference_top = reference_top
+        self.feature_mask = None
         for path in references:
             reference = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
             if reference is None:
                 raise RuntimeError(f"Missing camera calibration reference {path.name}.")
             self.reference_bottom = reference_top + reference.shape[0]
-            points, descriptors = self.detector.detectAndCompute(reference, None)
+            if landmark_regions:
+                self.feature_mask = np.zeros(reference.shape, np.uint8)
+                for polygon in landmark_regions:
+                    points = np.int32(polygon) - (0, reference_top)
+                    cv2.fillPoly(self.feature_mask, [points], 255)
+            points, descriptors = self.detector.detectAndCompute(reference, self.feature_mask)
             self.references.append((points, descriptors))
 
     def align(self, frame):
         """Return the frame in calibration coordinates, or None for a changed view."""
         image = frame if frame.shape[:2] == (480, 720) else cv2.resize(frame, (720, 480), interpolation=cv2.INTER_AREA)
         points, descriptors = self.detector.detectAndCompute(
-            cv2.cvtColor(image[self.reference_top:self.reference_bottom], cv2.COLOR_BGR2GRAY), None
+            cv2.cvtColor(image[self.reference_top:self.reference_bottom], cv2.COLOR_BGR2GRAY), self.feature_mask
         )
         if descriptors is None or len(descriptors) < 2:
             return None

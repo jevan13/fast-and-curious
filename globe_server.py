@@ -14,20 +14,20 @@ from urllib.parse import urlsplit
 
 import cv2
 
-from globe_cameras import CAMERAS
+from globe_cameras import CAMERAS, CAMERA_ORDER
 from main import run
 
 
 WEB = Path(__file__).with_name("web")
 LEASE_SECONDS = 12
-ASSETS = {"/": "index.html", "/app.js": "app.js", "/styles.css": "styles.css", "/earth.jpg": "earth.jpg"}
-
-
-def camera_ranking():
-    try:
-        return json.loads((WEB / "camera-ranking.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+ASSETS = {
+    "/": "index.html",
+    "/app.js": "app.js",
+    "/styles.css": "styles.css",
+    "/earth.jpg": "earth.jpg",
+    "/apex.svg": "apex.svg",
+    "/BarlowCondensed-Bold.ttf": "BarlowCondensed-Bold.ttf",
+}
 
 
 class CameraWorker:
@@ -48,16 +48,21 @@ class CameraWorker:
             self.snapshot = {"seq": previous["seq"], "status": status, "has_images": False}
             return
         images = []
-        for panel in panels:
+        stats, video, lanes = panels
+        # The browser supplies the lane map heading.
+        for panel in (video, lanes[30:]):
             ok, jpeg = cv2.imencode(".jpg", panel, [cv2.IMWRITE_JPEG_QUALITY, 81])
             if not ok:
                 return
             images.append(base64.b64encode(jpeg).decode("ascii"))
-        self.snapshot = {"seq": previous["seq"] + 1, "status": status, "images": images, "has_images": True}
+        self.snapshot = {
+            "seq": previous["seq"] + 1, "status": status,
+            "images": images, "stats": stats, "has_images": True,
+        }
 
     def process(self, args):
         try:
-            self.result = run(args, frame_sink=self.publish, stop=self.stop, profile=self.camera)
+            self.result = run(args, frame_sink=self.publish, stop=self.stop, profile=self.camera, web_stats=True)
             if not self.stop.is_set() and "error" not in self.result:
                 self.snapshot = {**self.snapshot, "status": "End of recording"}
         except Exception as exc:
@@ -129,7 +134,7 @@ class Dashboard:
             self.deadline = monotonic() + LEASE_SECONDS
             state = self.worker.snapshot if self.worker is not None else {"seq": 0, "status": ""}
             if state["seq"] == seq:
-                state = {key: value for key, value in state.items() if key != "images"}
+                state = {key: value for key, value in state.items() if key not in {"images", "stats"}}
             return 200, state
 
 
@@ -167,8 +172,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/cameras":
             self.json(200, {
                 "token": self.server.token,
-                "cameras": [camera.public(camera_id) for camera_id, camera in CAMERAS.items()],
-                "ranking": camera_ranking(),
+                "cameras": [CAMERAS[camera_id].public(camera_id) for camera_id in CAMERA_ORDER],
             })
         elif path in ASSETS:
             file = WEB / ASSETS[path]

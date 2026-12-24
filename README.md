@@ -1,91 +1,109 @@
-# Fast and Curious
+# Fast & Curious
 
-Fast and Curious tracks vehicles on live traffic cameras and projects their movements onto a bird’s-eye lane map. The browser app runs locally on CPU and opens a rotatable **WebGL globe with nine live cameras**.
-
-## Video demo
-
-[![Animated demo of the globe rotating to Indonesia and opening Pekanbaru’s live dashboard](docs/demo/traffic-globe-preview.gif)](docs/demo/traffic-globe.mp4?raw=true)
-
-[Watch or download the MP4](docs/demo/traffic-globe.mp4?raw=true). The demo rotates the globe, opens the Pekanbaru camera, and ends with a view of Aparecida at night.
+Traffic analytics for nine public cameras across Indonesia, Taiwan, Brazil, Norway, and the United States. Detects and tracks vehicles to produce lane-level traffic metrics.
 
 ## Screenshots
 
-![The traffic globe with camera markers and a ranked camera list](docs/images/traffic-globe.jpg)
+![Amber globe with all nine camera locations](docs/images/amber-globe.png)
 
-*Select a marker on the globe or a camera from the ranked list.*
+![Dashboard with camera switching, frame age, tracking, and lane analytics](docs/images/amber-dashboard.png)
 
-![Pekanbaru browser dashboard with traffic analytics, tracked vehicles, and a bird’s-eye lane map](docs/images/pekanbaru-dashboard.jpg)
-
-*Pekanbaru’s browser dashboard shows the analytics panel, annotated video, and lane map.*
-
-![Aparecida browser dashboard showing nighttime truck traffic and lane occupancy](docs/images/aparecida-dashboard.jpg)
-
-*Aparecida, Brazil, at night.*
-
-## Run locally
-
-From the project folder, using Python 3.11 and PowerShell:
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe globe_server.py
-```
-
-The globe opens at [127.0.0.1:8765](http://127.0.0.1:8765). Drag it or use the arrow keys, then select a marker or camera from the list. **Pekanbaru, Aparecida, and Taichung** had the most consistent tracking in the demo check below. Close the tab to print the session report in the terminal. Press **Ctrl+C** to stop the server. The globe defaults to **5 FPS** on CPU and accepts `--fps` and `--imgsz`.
+*Browser screenshot using recorded Fairfax footage. Public streams and lighting vary throughout the day.*
 
 <details>
-<summary>Desktop preview, CSV, and MP4</summary>
+<summary>Connection failure example</summary>
 
-![Live Pekanbaru desktop preview with the analytics panel, tracked footage, and bird’s-eye map](docs/images/live-traffic-preview.jpg)
+![Camera unavailable message with retry button](docs/images/amber-connection-error.png)
 
-*Green boxes represent cars, buses, and trucks. Yellow boxes represent motorcycles. Blue lines count crossings, and pink lines time trips.*
-
-```powershell
-.\.venv\Scripts\python.exe main.py
-.\.venv\Scripts\python.exe main.py --csv session.csv
-.\.venv\Scripts\python.exe main.py pekanbaru.mp4 --pekanbaru --footprints --no-display --output output.mp4
-```
-
-The desktop app also accepts HLS, HTTP, and RTSP video URLs, local files, and webcam indices. `--fairfax` and `--cross-bronx` select the corresponding geometry for live feeds or matching recordings. Press **q** to quit. On macOS and Linux, use `.venv/bin/python`. Model weights download on first use.
+*Simulated failure used to verify the retry interface.*
 
 </details>
 
-## Features and implementation
+## Run locally
 
-| Feature | Tools and techniques |
+Use Python 3.11. From the project folder in PowerShell, run
+
+```powershell
+python -m venv .venv
+./.venv/Scripts/python.exe -m pip install -r requirements.txt
+./.venv/Scripts/python.exe globe_server.py
+```
+
+The app opens at [127.0.0.1:8765](http://127.0.0.1:8765). Drag the globe or use arrow keys, then select a camera. Click the logo or back arrow to return to the globe. Keep the terminal running. Closing the tab prints the session report. **Ctrl+C** stops the server.
+
+Inference defaults to **5 FPS**, image size **768**, and CPU execution. Startup options include `--fps`, `--imgsz`, `--port`, and `--no-browser`. Model weights download on first use. On macOS and Linux, use `.venv/bin/python`.
+
+## Features and techniques
+
+| Feature | Implementation |
 | --- | --- |
-| **Interactive globe** | HTML, CSS, and vanilla JavaScript. A WebGL shader renders the Earth and projects camera coordinates onto the visible hemisphere. A local Python HTTP server serves the UI and the three JPEG panels. |
-| **Live video and stabilization** | OpenCV with FFmpeg reads streams in a background thread and gives inference the newest frame. Reconnects reset tracking state. ORB descriptors, Hamming-distance matching, and a RANSAC affine fit align fixed landmarks to each camera’s reference. |
-| **Vehicle detection and tracking** | Ultralytics YOLO26n on PyTorch detects cars, trucks, buses, and motorcycles. ByteTrack links detections across frames. Constant-velocity prediction and box overlap recover IDs after brief occlusions. Optional YOLO26n segmentation estimates road contact from the lower mask edge. |
-| **Bird’s-eye lane map** | OpenCV and NumPy apply a camera-specific homography to each road-contact point. The map matches the camera’s left-to-right direction, shows trails and IDs, and weights its 30-second occupancy heatmap by elapsed observation time. |
-| **Flow, lane changes, and travel time** | A track crossing the blue line contributes to flow by direction, lane, and vehicle group. Lane changes require 0.7 seconds inside an adjacent lane. Interpolated crossing times at the two pink lines feed the median and P90 trip estimates. |
-| **Speed, queues, and shockwaves** | Median trajectory slopes and same-lane smoothing estimate vehicle speed. Sustained low speeds and distance gaps identify queues and possible spillback. A median-of-pairwise-slopes fit estimates upstream slowdown propagation. |
-| **Reports and exports** | The browser prints a session report when the viewer closes. The desktop app can write per-minute CSV summaries and annotated MP4s. The offline benchmark exports CSV and JSON. |
+| Detection | Ultralytics YOLO26n with PyTorch on CPU. Cars, buses, and trucks form the Car group. Motorcycles form Motorbike. |
+| Tracking | ByteTrack with `persist=True`. Constant-velocity prediction and box overlap recover identities after brief occlusions. |
+| Live processing | OpenCV/FFmpeg reads streams in a background thread. Inference consumes the newest frame. Reconnects reset tracker state. |
+| Stabilization | ORB descriptors, Hamming matching, and a RANSAC affine fit align fixed landmarks. Fairfax restricts matching to roadside scenery. |
+| Bird’s-eye map | Per-camera homographies project vehicle ground-contact points onto the road plane. The map shows IDs, trails, lane changes, and time-weighted occupancy over 30 seconds. |
+| Direction and lane analytics | Crossing counts and 60-second flow by lane and vehicle group. Lane changes require 0.7 seconds in the new lane. Two section lines measure median and P90 travel time. |
+| Speed and congestion | Median trajectory slopes and lane smoothing estimate speeds and distributions. Slow movement and vehicle gaps identify queues and spillback. Robust trajectory slopes identify upstream shockwaves. |
+| Browser UI | HTML, CSS, vanilla JavaScript, and WebGL, served by a local Python HTTP server with JPEG frames and JSON metrics. |
+| Reports and optional tools | Terminal session summaries, desktop CSV/MP4 export, offline evaluation, and optional YOLO segmentation for vehicle footprints. |
 
-Road analytics pause when the current view fails alignment. Pekanbaru’s road scale is approximate, so its speed and queue metrics are estimates. Other globe profiles provide geometry-based analytics such as crossings, lane occupancy, and travel time.
+The blue line counts crossings. Pink lines mark the travel-time section. Available speeds use mph.
 
-![Bird’s-eye lane map detail with vehicle IDs, trails, counting lines, and lane occupancy](docs/images/lane-map-detail.jpg)
-
-*Warmer cells were occupied for a larger share of observed time. Orange markers flag recent lane changes.*
-
-### Code snippets
-
-The live loop preserves tracker state across frames and restricts inference to vehicle classes. [Tracking loop](main.py)
+The tracking loop restricts detection to vehicle classes
 
 ```python
 result = model.track(
-    frame[y_offset:], persist=True, tracker=str(tracker), conf=0.1, imgsz=image_size,
-    classes=list(VEHICLE_GROUPS), device="cpu", verbose=False,
+    frame[y_offset:], persist=True, tracker=str(tracker), conf=0.1,
+    imgsz=image_size, classes=list(VEHICLE_GROUPS), device="cpu", verbose=False,
 )[0]
 ```
 
-Each camera’s road quadrilateral maps to a plane measured in lane widths and road depth. [Road projection](road_analytics.py)
+Road-contact points use OpenCV’s perspective transform
 
 ```python
 matrix = cv2.getPerspectiveTransform(polygon, road_plane)
-lateral, distance = cv2.perspectiveTransform(np.float32([[point]]), matrix)[0, 0]
+lateral, distance = cv2.perspectiveTransform(
+    np.float32([[point]]), matrix
+)[0, 0]
 ```
+
+## Calibration and limitations
+
+The [calibration report](docs/calibration.md) documents the latest live checks. In fresh 40-frame samples, seven cameras aligned on every frame, Aparecida aligned on 38, and Bandung aligned on 29. These measure scene alignment.
+
+Road analytics pause when alignment fails. Nighttime glare, rain, small vehicles, and camera movement can reduce reliability. Bandung remains intermittent under severe reflections.
+
+Pekanbaru’s road scale is approximate, so its speed and queue distances are estimates. Other globe cameras provide geometry-based metrics without distance-based speed estimates. Profiles are configured in [globe_cameras.py](globe_cameras.py). There is currently no recalibration control in the UI.
+
+## Video demo
+
+[![Live walkthrough with the current amber UI](docs/demo/traffic-globe-preview.gif)](docs/demo/traffic-globe.mp4?raw=true)
+
+[Watch or download the MP4](docs/demo/traffic-globe.mp4?raw=true). Current live recording through Pekanbaru, Aparecida, and Fairfax, edited for length.
+
+## Desktop and exports
+
+The OpenCV preview accepts local footage, direct HLS/HTTP/RTSP streams, and webcam indices. Press **q** to stop.
+
+```powershell
+New-Item -ItemType Directory -Force outputs | Out-Null
+./.venv/Scripts/python.exe main.py
+./.venv/Scripts/python.exe main.py --csv outputs/session.csv
+./.venv/Scripts/python.exe main.py traffic.mp4 --no-display --output outputs/output.mp4
+```
+
+Use `--pekanbaru`, `--fairfax`, or `--cross-bronx` only with footage matching the preset’s original view. Generic footage supports detection and tracking without calibrated lane analytics. Add `--footprints` for optional segmentation.
+
+<details>
+<summary>Original desktop preview and lane-map detail</summary>
+
+![Original OpenCV desktop preview](docs/images/live-traffic-preview.jpg)
+
+![Lane map with IDs, trails, and occupancy heatmap](docs/images/lane-map-detail.jpg)
+
+*Earlier desktop screenshots showing the original presets.*
+
+</details>
 
 ## Evaluation
 
@@ -107,14 +125,11 @@ The CPU benchmark scores **107 hand-labeled vehicle boxes across 18 sampled fram
 
 Gowanus contributed the largest share of the labels and contains many small, tightly spaced vehicles. The two targeted occlusions and seven audited crossings come from the original Bronx pilot. Speed, queue, congestion, travel time, and lane-change accuracy still need labeled examples.
 
-To reproduce it, use the original local recordings in `.venv` or point `--clips-dir` at their folder. The files are `quality-bronx.mp4`, `quality-brooklyn.mp4`, `us-gowanus.mp4`, and `bandung-ranking-diagnostic.mp4`. The [labels](evaluation/traffic-labels.json) include recording checksums. The command prints results and writes `evaluation-report.csv` and `tracker-benchmark.json`.
+To reproduce it, use the original local recordings in `.venv` or point `--clips-dir` at their folder. The files are `quality-bronx.mp4`, `quality-brooklyn.mp4`, `us-gowanus.mp4`, and `bandung-ranking-diagnostic.mp4`. The [labels](evaluation/traffic-labels.json) include recording checksums. The command prints results and writes CSV and JSON reports.
 
 ```powershell
-.\.venv\Scripts\python.exe benchmark_tracking.py evaluation/traffic-labels.json --clips-dir .venv
+New-Item -ItemType Directory -Force outputs | Out-Null
+./.venv/Scripts/python.exe benchmark_tracking.py evaluation/traffic-labels.json --clips-dir .venv --csv outputs/evaluation-report.csv --output outputs/tracker-benchmark.json
 ```
 
-### Live demo check
-
-In a separate **15-second sample per feed** on December 2, 2026, the most consistent views were **Pekanbaru** (68 of 75 frames with confirmed on-road tracks), **Aparecida** (66 of 75), and **Taichung** (41 of 75). Each showed tracks in all three five-second segments. These counts vary with traffic, lighting, and alignment. The optional `rank_cameras.py --seconds 15` measures unique road tracks and refreshes the snapshot shown in the globe list.
-
-Earth imagery from NASA Goddard Space Flight Center’s [Blue Marble](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/). Camera providers are credited on their dashboards.
+Earth imagery comes from NASA Goddard Space Flight Center’s [Blue Marble](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/). Camera providers are credited on each dashboard. The Barlow font license is included in [web/OFL.txt](web/OFL.txt).
