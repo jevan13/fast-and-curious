@@ -60,12 +60,13 @@ PEKANBARU_REGIONS = {
 
 
 class CameraView:
-    def __init__(self, references=(REFERENCE_PATH,), reference_top=10, landmark_regions=()):
+    def __init__(self, references=(REFERENCE_PATH,), reference_top=10, landmark_regions=(), optical_flow=False):
         self.detector = cv2.ORB_create(nfeatures=550, edgeThreshold=12, fastThreshold=12)
         self.matcher = cv2.BFMatcher(cv2.NORM_HAMMING)
         self.references = []
         self.reference_top = reference_top
         self.feature_mask = None
+        self.flow_references = []
         for path in references:
             reference = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
             if reference is None:
@@ -78,6 +79,10 @@ class CameraView:
                     cv2.fillPoly(self.feature_mask, [points], 255)
             points, descriptors = self.detector.detectAndCompute(reference, self.feature_mask)
             self.references.append((points, descriptors))
+            if optical_flow:
+                corners = cv2.goodFeaturesToTrack(reference, 200, 0.01, 6, mask=self.feature_mask)
+                if corners is not None and len(corners) >= 12:
+                    self.flow_references.append((reference, corners))
 
     def align(self, frame):
         """Return the frame in calibration coordinates, or None for a changed view."""
@@ -85,28 +90,24 @@ class CameraView:
         points, descriptors = self.detector.detectAndCompute(
             cv2.cvtColor(image[self.reference_top:self.reference_bottom], cv2.COLOR_BGR2GRAY), self.feature_mask
         )
-        if descriptors is None or len(descriptors) < 2:
-            return None
-        matrix = None
-        for ref_points, ref_descriptors in self.references:
-            if ref_descriptors is None:
-                continue
-            pairs = self.matcher.knnMatch(ref_descriptors, descriptors, k=2)
-            matches = [pair[0] for pair in pairs if len(pair) == 2 and pair[0].distance < 0.75 * pair[1].distance]
-            if len(matches) < 12:
-                continue
-            original = np.float32([ref_points[m.queryIdx].pt for m in matches])
-            observed = np.float32([points[m.trainIdx].pt for m in matches])
-            fit, inliers = cv2.estimateAffinePartial2D(original, observed, ransacReprojThreshold=2.5)
-            if fit is not None and np.count_nonzero(inliers) >= max(10, len(matches) * 0.55):
-                anchors = np.float32([[[40, 25], [680, 25], [40, 450], [680, 450]]])
-                moved = cv2.transform(anchors, fit) - anchors
-                displacement = np.max(np.linalg.norm(moved, axis=2))
-                if displacement <= 22:
-                    matrix = fit
+        fit = None
+        if descriptors is not None and len(descriptors) >= 2:
+            for ref_points, ref_descriptors in self.references:
+                if ref_descriptors is None:
+                    continue
+                pairs = self.matcher.knnMatch(ref_descriptors, descriptors, k=2)
+                matches = [pair[0] for pair in pairs if len(pair) == 2 and pair[0].distance < 0.75 * pair[1].distance]
+                original = np.float32([ref_points[m.queryIdx].pt for m in matches])
+                observed = np.float32([points[m.trainIdx].pt for m in matches])
+                fit = self.valid_fit(original, observed)
+                if fit is not None:
                     break
-        if matrix is None:
+        if fit is None and self.flow_references:
+            gray = cv2.cvtColor(image[self.reference_top:self.reference_bottom], cv2.COLOR_BGR2GRAY)
+            fit = self.flow_fit(gray)
+        if fit is None:
             return None
+        matrix, displacement = fit
         if displacement <= 1.25:
             return frame
 
@@ -123,6 +124,42 @@ class CameraView:
             frame, matrix, (width, height), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP,
             borderMode=cv2.BORDER_REPLICATE,
         )
+
+
+    @staticmethod
+    def valid_fit(original, observed):
+        """Keep the same RANSAC consensus and camera-displacement safeguards."""
+        if len(original) < 12:
+            return None
+        matrix, inliers = cv2.estimateAffinePartial2D(original, observed, ransacReprojThreshold=2.5)
+        if matrix is None or np.count_nonzero(inliers) < max(10, len(original) * 0.55):
+            return None
+        anchors = np.float32([[[40, 25], [680, 25], [40, 450], [680, 450]]])
+        moved = cv2.transform(anchors, matrix) - anchors
+        displacement = float(np.max(np.linalg.norm(moved, axis=2)))
+        return (matrix, displacement) if displacement <= 22 else None
+
+    def flow_fit(self, gray):
+        """Match reference corners directly, without accumulating frame-to-frame drift."""
+        for reference, corners in self.flow_references:
+            current, status, error = cv2.calcOpticalFlowPyrLK(
+                reference, gray, corners, None, winSize=(21, 21), maxLevel=3)
+            if current is None:
+                continue
+            backward, backward_status, _ = cv2.calcOpticalFlowPyrLK(
+                gray, reference, current, None, winSize=(21, 21), maxLevel=3)
+            if backward is None:
+                continue
+            consistent = ((status.ravel() > 0) & (backward_status.ravel() > 0)
+                          & (np.linalg.norm(corners - backward, axis=2).ravel() < 0.75)
+                          & (error.ravel() < 20))
+            original, observed = corners[consistent], current[consistent]
+            if len(original) < 12 or np.any(np.ptp(original.reshape(-1, 2), axis=0) < 30):
+                continue
+            fit = self.valid_fit(original, observed)
+            if fit is not None:
+                return fit
+        return None
 
 
 def speed_summary(speeds):
@@ -146,11 +183,16 @@ def speed_summary(speeds):
 
 class RoadAnalytics:
     def __init__(self, width, height, regions=ROAD_REGIONS, metric_calibrated=True,
-                 section_metres=SECTION_METRES, lanes_per_direction=LANES_PER_DIRECTION):
+                 section_metres=SECTION_METRES, lanes_per_direction=LANES_PER_DIRECTION,
+                 lane_counts=None, direction_labels=None, forward_directions=None):
         self.reference_regions = regions
         self.metric_calibrated = metric_calibrated
         self.metres_per_unit = section_metres / SECTION_METRES
-        self.lanes_per_direction = lanes_per_direction
+        self.lane_counts = {direction: (lane_counts or {}).get(direction, lanes_per_direction)
+                            for direction in regions}
+        self.lanes_per_direction = max(self.lane_counts.values())
+        self.direction_labels = direction_labels or {}
+        self.forward_directions = set(("Toward camera",) if forward_directions is None else forward_directions)
         self.regions = {}
         self.count_lines = {}
         self.section_lines = {}
@@ -168,9 +210,9 @@ class RoadAnalytics:
             return
         self.size = width, height
         scale = np.array([width / 720, height / 480], dtype=np.float32)
-        lanes = self.lanes_per_direction
-        road_plane = np.float32([(0, 0), (lanes, 0), (lanes, SECTION_METRES), (0, SECTION_METRES)])
         for direction, points in self.reference_regions.items():
+            lanes = self.lane_count(direction)
+            road_plane = np.float32([(0, 0), (lanes, 0), (lanes, SECTION_METRES), (0, SECTION_METRES)])
             polygon = np.float32(points) * scale
             matrix = cv2.getPerspectiveTransform(polygon, road_plane)
             self.regions[direction] = polygon, matrix
@@ -180,6 +222,9 @@ class RoadAnalytics:
             count, start, end = cv2.perspectiveTransform(lines.reshape(1, -1, 2), inverse).reshape(3, 2, 2).astype(int)
             self.count_lines[direction] = count
             self.section_lines[direction] = start, end
+
+    def lane_count(self, direction):
+        return self.lane_counts.get(direction, 0)
 
     def reset_tracks(self):
         self.track_epoch += 1
@@ -270,7 +315,7 @@ class RoadAnalytics:
         previous_time, _, previous_position = history[-1]
         if position <= previous_position:
             return
-        start, end = (TRAVEL_START, TRAVEL_END) if direction == "Toward camera" else (-TRAVEL_END, -TRAVEL_START)
+        start, end = (TRAVEL_START, TRAVEL_END) if direction in self.forward_directions else (-TRAVEL_END, -TRAVEL_START)
         seconds_per_metre = (timestamp - previous_time) / (position - previous_position)
         if previous_position <= start < position and track_id not in self.active_trips:
             self.active_trips[track_id] = previous_time + (start - previous_position) * seconds_per_metre
@@ -314,7 +359,7 @@ class RoadAnalytics:
                 if cv2.pointPolygonTest(polygon, point, False) < 0:
                     continue
                 lateral, distance = cv2.perspectiveTransform(np.float32([[point]]), matrix)[0, 0]
-                lane = max(0, min(int(lateral), self.lanes_per_direction - 1))
+                lane = max(0, min(int(lateral), self.lane_count(direction) - 1))
                 lane_key = direction, lane
                 counts[direction][group] += 1
                 history = self.history[track_id]
@@ -331,9 +376,9 @@ class RoadAnalytics:
                 while history and timestamp - history[0][0] > HISTORY_SECONDS:
                     history.popleft()
                 # Receding traffic runs from the near edge toward the far edge.
-                position = float(distance) if direction == "Toward camera" else -float(distance)
+                position = float(distance) if direction in self.forward_directions else -float(distance)
                 self.record_trip(track_id, direction, history, timestamp, position)
-                count_line = COUNT_LINE_METRES if direction == "Toward camera" else -COUNT_LINE_METRES
+                count_line = COUNT_LINE_METRES if direction in self.forward_directions else -COUNT_LINE_METRES
                 if track_id not in self.counted:
                     margin = CROSSING_MARGIN_METRES / self.metres_per_unit
                     if position < count_line - margin:
@@ -354,7 +399,7 @@ class RoadAnalytics:
                 if speed is not None and -5 <= speed <= 90:
                     speed = max(0, speed)
                     lane_speeds[lane_key].append((track_id, speed))
-                    progress = position if direction == "Toward camera" else SECTION_METRES + position
+                    progress = position if direction in self.forward_directions else SECTION_METRES + position
                     measurements[track_id] = lane_key, speed, progress * self.metres_per_unit
                 break
 

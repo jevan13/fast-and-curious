@@ -70,10 +70,14 @@ class LaneOccupancy:
 
 
 class LaneMap:
-    def __init__(self, lanes=LANES_PER_DIRECTION, left_direction=TOWARD):
+    def __init__(self, lanes=LANES_PER_DIRECTION, left_direction=TOWARD, *, lane_counts=None,
+                 direction_labels=None, forward_directions=None):
         self.lanes = lanes
         self.directions = (TOWARD, AWAY) if left_direction == TOWARD else (AWAY, TOWARD)
-        self.lane_width = ROAD_WIDTH / lanes
+        self.lane_counts = lane_counts if lane_counts is not None else {TOWARD: lanes, AWAY: lanes}
+        self.labels = direction_labels or {}
+        self.forward_directions = set((TOWARD,) if forward_directions is None else forward_directions)
+        self.lane_widths = [ROAD_WIDTH / max(1, self.lane_counts.get(d, 0)) for d in self.directions]
         self.base = np.full((HEIGHT, WIDTH, 3), (25, 25, 24), dtype=np.uint8)
         cv2.putText(self.base, "Bird's-eye lane map", (18, 24), FONT, 0.69, TEXT, 2, cv2.LINE_AA)
         colors = np.array([ROAD_BACKGROUND, (131, 100, 62), (89, 166, 214), (55, 147, 255)])
@@ -87,10 +91,15 @@ class LaneMap:
         cv2.putText(self.base, "100%", (243, 44), FONT, 0.37, TEXT, 1, cv2.LINE_AA)
         for index, left in enumerate(ROAD_LEFT):
             right = left + ROAD_WIDTH
+            direction = self.directions[index]
+            count = self.lane_counts.get(direction, 0)
+            if not count:
+                cv2.putText(self.base, "Not in view", (left + 7, 245), FONT, 0.44, TEXT, 1, cv2.LINE_AA)
+                continue
             cv2.rectangle(self.base, (left, ROAD_TOP), (right, ROAD_BOTTOM), ROAD_BACKGROUND, cv2.FILLED)
             cv2.rectangle(self.base, (left, ROAD_TOP), (right, ROAD_BOTTOM), (133, 140, 140), 1)
-            for lane in range(lanes):
-                x = round(left + lane * self.lane_width)
+            for lane in range(count):
+                x = round(left + lane * self.lane_widths[index])
                 cv2.putText(self.base, f"L{lane + 1}", (x + 9, ROAD_TOP - 8), FONT, 0.47, TEXT, 1, cv2.LINE_AA)
                 if lane:
                     for y in range(ROAD_TOP + 3, ROAD_BOTTOM - 9, 17):
@@ -101,11 +110,13 @@ class LaneMap:
                 cv2.line(self.base, (left, y), (right, y), color, 1)
             arrow_x = left - 9
             direction = self.directions[index]
-            start, end = (ROAD_TOP, ROAD_TOP + 34) if direction == TOWARD else (ROAD_TOP + 34, ROAD_TOP)
+            start, end = (ROAD_TOP, ROAD_TOP + 34) if direction in self.forward_directions else (ROAD_TOP + 34, ROAD_TOP)
             cv2.arrowedLine(self.base, (arrow_x, start), (arrow_x, end), TEXT, 1, tipLength=0.3)
-            label_width = cv2.getTextSize(direction, FONT, 0.43, 1)[0][0]
-            cv2.putText(self.base, direction, (left + (ROAD_WIDTH - label_width) // 2, 63),
-                        FONT, 0.43, TEXT, 1, cv2.LINE_AA)
+            label = self.labels.get(direction, direction)
+            scale = min(0.43, 0.43 * ROAD_WIDTH / max(1, cv2.getTextSize(label, FONT, 0.43, 1)[0][0]))
+            label_width = cv2.getTextSize(label, FONT, scale, 1)[0][0]
+            cv2.putText(self.base, label, (left + (ROAD_WIDTH - label_width) // 2, 63),
+                        FONT, scale, TEXT, 1, cv2.LINE_AA)
         for x, color, label in ((24, CAR, "Car"), (81, MOTORBIKE, "Bike"), (140, LANE_CHANGE, "Lane change")):
             cv2.circle(self.base, (x, 460), 4, color, cv2.FILLED, cv2.LINE_AA)
             cv2.putText(self.base, label, (x + 8, 464), FONT, 0.43, TEXT, 1, cv2.LINE_AA)
@@ -123,7 +134,10 @@ class LaneMap:
         levels = np.rint(self.occupancy.fractions() * 100).astype(np.uint8)
         for side, left in enumerate(ROAD_LEFT):
             occupancy_side = 0 if self.directions[side] == TOWARD else 1
-            cells = cv2.resize(levels[occupancy_side].T, (ROAD_WIDTH, ROAD_BOTTOM - ROAD_TOP),
+            count = self.lane_counts.get(self.directions[side], 0)
+            if not count:
+                continue
+            cells = cv2.resize(levels[occupancy_side, :count].T, (ROAD_WIDTH, ROAD_BOTTOM - ROAD_TOP),
                                interpolation=cv2.INTER_NEAREST_EXACT)
             road = panel[ROAD_TOP:ROAD_BOTTOM, left:left + ROAD_WIDTH]
             mask = self.road_masks[side]
@@ -131,7 +145,7 @@ class LaneMap:
 
     def point(self, direction, lateral, depth):
         return (
-            round(ROAD_LEFT[direction] + lateral * self.lane_width),
+            round(ROAD_LEFT[direction] + lateral * self.lane_widths[direction]),
             round(ROAD_TOP + depth * (ROAD_BOTTOM - ROAD_TOP) / SECTION_METRES),
         )
 
@@ -146,7 +160,7 @@ class LaneMap:
             for (direction, lane), wave in analytics.shockwaves.waves.items():
                 side = self.directions.index(direction)
                 depth = wave.progress_m / analytics.metres_per_unit
-                if direction == AWAY:
+                if direction not in self.forward_directions:
                     depth = SECTION_METRES - depth
                 if 0 <= depth <= SECTION_METRES:
                     start, end = self.point(side, lane, depth), self.point(side, lane + 1, depth)
