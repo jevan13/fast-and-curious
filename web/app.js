@@ -35,6 +35,159 @@ let connectedAt = 0;
 let lastFrameAt = 0;
 const connection = document.querySelector("#connection");
 const retry = document.querySelector("#retry");
+const recalibrate = document.querySelector("#recalibrate");
+const calibrationDialog = document.querySelector("#calibration-dialog");
+const calibrationEditor = document.querySelector("#calibration-editor");
+const calibrationFields = document.querySelector("#calibration-fields");
+const calibrationMessage = document.querySelector("#calibration-message");
+const calibrationApply = document.querySelector("#calibration-apply");
+const calibrationCancel = document.querySelector("#calibration-cancel");
+let calibrationDraft, calibrationDrag, calibrationBounds;
+let calibrationBusy = false, calibrationSaving = false;
+
+function svgElement(tag, attributes) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  return node;
+}
+
+function drawCalibration() {
+  const layer = calibrationEditor.querySelector("g");
+  layer.replaceChildren();
+  Object.entries(calibrationDraft.regions).forEach(([direction, points], index) => {
+    const color = ["#ffb524", "#56d2f3"][index % 2];
+    layer.append(svgElement("polygon", {points: points.map(p => p.join(",")).join(" "),
+      stroke: color, "stroke-width": 2, fill: color, "fill-opacity": .14}));
+    points.forEach(([cx, cy], corner) => {
+      const handle = svgElement("circle", {cx, cy, r: 9, fill: color, tabindex: 0,
+        "data-direction": direction, "data-corner": corner,
+        role: "button", "aria-label": `${calibrationDraft.direction_labels[direction] || direction}, corner ${corner + 1}. Use arrow keys to move.`});
+      const label = svgElement("text", {x: cx, y: cy});
+      label.textContent = corner + 1;
+      layer.append(handle, label);
+    });
+  });
+}
+
+function moveCalibrationCorner(direction, corner, x, y) {
+  const [left, top, width, height] = calibrationBounds;
+  calibrationDraft.regions[direction][corner] = [
+    Math.round(Math.max(left + 10, Math.min(left + width - 10, x)) * 100) / 100,
+    Math.round(Math.max(top + 10, Math.min(top + height - 10, y)) * 100) / 100,
+  ];
+  drawCalibration();
+}
+
+calibrationEditor.addEventListener("pointerdown", event => {
+  if (calibrationSaving || !event.target.matches("circle")) return;
+  event.preventDefault();
+  calibrationDrag = [event.target.dataset.direction, Number(event.target.dataset.corner)];
+  calibrationEditor.setPointerCapture(event.pointerId);
+});
+calibrationEditor.addEventListener("pointermove", event => {
+  if (!calibrationDrag) return;
+  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(calibrationEditor.getScreenCTM().inverse());
+  moveCalibrationCorner(...calibrationDrag, point.x, point.y);
+});
+for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  calibrationEditor.addEventListener(name, () => { calibrationDrag = undefined; });
+}
+calibrationEditor.addEventListener("keydown", event => {
+  const delta = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
+  if (!delta || calibrationSaving || !event.target.matches("circle")) return;
+  event.preventDefault();
+  const {direction, corner} = event.target.dataset;
+  const [x, y] = calibrationDraft.regions[direction][Number(corner)];
+  moveCalibrationCorner(direction, Number(corner), x + delta[0] * (event.shiftKey ? 10 : 1), y + delta[1] * (event.shiftKey ? 10 : 1));
+  [...calibrationEditor.querySelectorAll("circle")].find(e => e.dataset.direction === direction && e.dataset.corner === corner)?.focus();
+});
+
+recalibrate.addEventListener("click", async () => {
+  if (!active || calibrationBusy) return;
+  const current = generation, camera = active;
+  calibrationBusy = true;
+  recalibrate.disabled = true;
+  calibrationApply.disabled = true;
+  calibrationMessage.textContent = "Loading the current camera image…";
+  calibrationEditor.replaceChildren();
+  calibrationFields.replaceChildren();
+  calibrationDialog.showModal();
+  try {
+    const draft = await api("calibration", {camera: camera.id});
+    if (current !== generation || !calibrationDialog.open) return;
+    calibrationDraft = draft;
+    const points = Object.values(draft.regions).flat();
+    const x = Math.max(-710, Math.min(-20, ...points.map(p => p[0] - 20)));
+    const y = Math.max(-470, Math.min(-20, ...points.map(p => p[1] - 20)));
+    const right = Math.min(1430, Math.max(740, ...points.map(p => p[0] + 20)));
+    const bottom = Math.min(950, Math.max(500, ...points.map(p => p[1] + 20)));
+    calibrationBounds = [x, y, right - x, bottom - y];
+    calibrationEditor.setAttribute("viewBox", calibrationBounds.join(" "));
+    calibrationEditor.append(svgElement("image", {href: "data:image/jpeg;base64," + draft.image, width: 720, height: 480}), svgElement("g", {}));
+    drawCalibration();
+    Object.entries(draft.lane_counts).forEach(([direction, count], index) => {
+      const label = element("label", (draft.direction_labels[direction] || direction) + " · lanes");
+      label.style.color = ["#ffb524", "#56d2f3"][index % 2];
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", `${draft.direction_labels[direction] || direction} lane count`);
+      for (let n = 1; n <= 6; n++) { const option = element("option", String(n)); option.value = n; select.append(option); }
+      select.value = count;
+      select.onchange = () => { draft.lane_counts[direction] = Number(select.value); };
+      label.append(select); calibrationFields.append(label);
+    });
+    const leftLabel = element("label", "Left side of lane map");
+    const leftSelect = document.createElement("select");
+    leftSelect.setAttribute("aria-label", "Left side of lane map");
+    for (const direction of Object.keys(draft.regions)) {
+      const option = element("option", draft.direction_labels[direction] || direction);
+      option.value = direction; leftSelect.append(option);
+    }
+    leftSelect.value = draft.left_direction;
+    leftSelect.onchange = () => { draft.left_direction = leftSelect.value; };
+    leftLabel.append(leftSelect); calibrationFields.append(leftLabel);
+    calibrationMessage.textContent = "Check the outlines, then apply to refresh this camera’s calibration.";
+    calibrationApply.disabled = false;
+  } catch (error) {
+    if (current === generation) calibrationMessage.textContent = error.message;
+  } finally {
+    calibrationBusy = false;
+  }
+});
+calibrationCancel.addEventListener("click", () => calibrationDialog.close());
+calibrationDialog.addEventListener("cancel", event => { if (calibrationSaving) event.preventDefault(); });
+calibrationDialog.addEventListener("close", () => {
+  if (!calibrationDialog.open) { calibrationDraft = undefined; calibrationDrag = undefined; }
+});
+document.querySelector("#calibration-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!active || !calibrationDraft || calibrationBusy) return;
+  const camera = active, current = generation;
+  calibrationBusy = calibrationSaving = true;
+  calibrationApply.disabled = calibrationCancel.disabled = true;
+  calibrationFields.querySelectorAll("select").forEach(e => { e.disabled = true; });
+  calibrationMessage.textContent = "Checking and saving calibration…";
+  try {
+    const {frame_id, regions, lane_counts, left_direction} = calibrationDraft;
+    const result = await api("recalibrate", {camera: camera.id,
+      calibration: {frame_id, regions, lane_counts, left_direction}});
+    if (current !== generation) return;
+    camera.distance_note = result.distance_note;
+    document.querySelector("#scale-note").textContent = result.distance_note;
+    calibrationDialog.close();
+    seq = -1;
+    connectedAt = Date.now(); lastFrameAt = 0;
+    renderStats(); panels.forEach(panel => panel.removeAttribute("src"));
+    connectionState("connecting", "Calibration saved", "Restarting this camera’s tracking and lane analytics.");
+    update(camera, ++generation);
+  } catch (error) {
+    if (current === generation) calibrationMessage.textContent = error.message;
+  } finally {
+    calibrationBusy = calibrationSaving = false;
+    calibrationApply.disabled = !calibrationDraft;
+    calibrationCancel.disabled = false;
+    calibrationFields.querySelectorAll("select").forEach(e => { e.disabled = false; });
+  }
+});
 
 function connectionState(kind, title, message = "") {
   status.textContent = title;
@@ -269,7 +422,7 @@ function renderStats(stats) {
   for (const item of stats.directions) {
     const speedUnavailable = item.condition === "Speed calibration unavailable";
     const block = element("div", "", "direction");
-    block.classList.toggle("away", item.name === "Away from camera");
+    block.classList.toggle("away", (item.direction || item.name) === "Away from camera");
     unassigned -= item.counts.Car + item.counts.Motorbike;
     block.append(element("h3", item.name),
       element("p", `${item.counts.Car} car${item.counts.Car === 1 ? "" : "s"} / ${item.counts.Motorbike} bike${item.counts.Motorbike === 1 ? "" : "s"}`),
@@ -323,6 +476,7 @@ async function update(camera, current) {
       renderStats();
       panels.forEach(panel => panel.removeAttribute("src"));
     }
+    recalibrate.disabled = !state.has_images || calibrationBusy;
     if (state.has_images) {
       const age = now - (lastFrameAt || connectedAt);
       if (age > FRAME_TIMEOUT_MS) {
@@ -350,6 +504,8 @@ function route() {
   const camera = cameras.find(item => item.id === location.hash.slice(1));
   window.scrollTo(0, 0);
   if (camera?.id === active?.id) { draw(); return; }
+  if (calibrationDialog.open) calibrationDialog.close();
+  recalibrate.disabled = true;
   active = camera;
   const current = ++generation;
   explorer.hidden = Boolean(camera);
@@ -422,6 +578,8 @@ try {
     camera.pin = pin;
     const row = document.createElement("button");
     row.className = "location";
+    row.title = camera.road;
+    pin.title = camera.road;
     const name = document.createElement("strong");
     name.textContent = camera.city;
     const country = document.createElement("span");
@@ -436,7 +594,11 @@ try {
       row.classList.toggle("highlight", pointerOver || focused);
     };
     for (const control of [pin, row]) {
-      control.addEventListener("mouseenter", () => { pointerOver = true; highlight(); });
+      control.addEventListener("mouseenter", () => {
+        pointerOver = true;
+        if (control === pin) row.scrollIntoView({block: "nearest"});
+        highlight();
+      });
       control.addEventListener("mouseleave", () => { pointerOver = false; highlight(); });
       control.addEventListener("focus", () => { focused = true; highlight(); });
       control.addEventListener("blur", () => { focused = false; highlight(); });

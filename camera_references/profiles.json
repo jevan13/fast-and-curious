@@ -1,0 +1,1883 @@
+[
+  {
+    "city": "Pekanbaru",
+    "country": "Indonesia",
+    "road": "Soekarno Hatta\u2013Arifin Ahmad",
+    "lat": 0.456,
+    "lon": 101.419,
+    "url": "https://cctv.pekanbaru.go.id/hls/cam-10.200.16.4/index.m3u8",
+    "provider": "Pekanbaru CCTV",
+    "provider_url": "https://cctv.pekanbaru.go.id/cam",
+    "references": [
+      "pekanbaru-current-a.jpg",
+      "pekanbaru-current-b.jpg"
+    ],
+    "reference_top": 10,
+    "regions": {
+      "Toward camera": [
+        [
+          269,
+          103
+        ],
+        [
+          422,
+          103
+        ],
+        [
+          482,
+          356
+        ],
+        [
+          17,
+          356
+        ]
+      ],
+      "Away from camera": [
+        [
+          178,
+          103
+        ],
+        [
+          246,
+          103
+        ],
+        [
+          22,
+          288
+        ],
+        [
+          -158,
+          288
+        ]
+      ]
+    },
+    "lanes": 2,
+    "crop": 60,
+    "metres": 32.0,
+    "arrival_timestamps": false,
+    "left_direction": "Away from camera",
+    "road_only": true,
+    "landmark_regions": [],
+    "lane_counts": null,
+    "direction_labels": null,
+    "forward_directions": null,
+    "id": "pekanbaru",
+    "fps": 5
+  },
+  {
+    "city": "Aparecida",
+    "country": "Brazil",
+    "road": "Via Dutra (BR-116) near km 76",
+    "lat": -22.85,
+    "lon": -45.24,
+    "url": "https://d3b8201cy0qzzb.cloudfront.net/out/v1/db7ff89ac2dc4a2fa37f763f27429d86/CMAF_HLS/index.m3u8",
+    "provider": "CCR RioSP",
+    "provider_url": "https://www.motiva.com.br/rodovias/riosp/",
+    "references": [
+      "aparecida-current-a.jpg",
+      "aparecida-current-b.jpg",
+      "aparecida-current-c.jpg",
+      "aparecida-current-d.jpg",
+      "aparecida-current-night-a.jpg",
+      "aparecida-current-night-b.jpg"
+    ],
+    "reference_top": 32,
+    "regions": {
+      "Toward camera": [
+        [
+          56,
+          138
+        ],
+        [
+          143,
+          138
+        ],
+        [
+          615,
+          450
+        ],
+        [
+          269,
+          450
+        ]
+      ],
+      "Away from camera": [
+        [
+          159,
+          138
+        ],
+        [
+          282,
+          138
+        ],
+        [
+          741,
+          380
+        ],
+        [
+          510,
+          380
+        ]
+      ]
+    },
+    "lanes": 2,
+    "crop": 75,
+    "metres": null,
+    "arrival_timestamps": false,
+    "left_direction": "Toward camera",
+    "road_only": true,
+    "landmark_regions": [],
+    "lane_counts": null,
+    "direction_labels": null,
+    "forward_directions": null,
+    "id": "aparecida",
+    "fps": 5
+  },
+  {
+    "city": "Taichung",
+    "country": "Taiwan",
+    "road": "Provincial Expressway 74 at km 10.97",
+    "lat": 24.1821226,
+    "lon": 120.6354903,
+    "url": "https://cctv-ss04.thb.gov.tw:443/T74-010K+970",
+    "provider": "Taiwan Highway Bureau",
+    "provider_url": "https://www.thb.gov.tw/",
+    "references": [
+      "taichung-current-a.jpg",
+      "taichung-current-b.jpg"
+    ],
+    "reference_top": 20,
+    "regions": {
+      "Toward camera": [
+        [
+          206,
+          133
+        ],
+        [
+          317,
+          133
+        ],
+        [
+          200,
+          420
+        ],
+        [
+          -225,
+          420
+        ]
+      ],
+      "Away from camera": [
+        [
+          348,
+          133
+        ],
+        [
+          451,
+          133
+        ],
+        [
+          763,
+          420
+        ],
+        [
+          385,
+          420
+        ]
+      ]
+    },
+    "lanes": 3,
+    "crop": 57,
+    "metres": null,
+    "arrival_timestamps": true,
+    "left_direction": "Toward camera",
+    "road_only": true,
+    "landmark_regions": [],
+    "lane_counts": null,
+    "direction_labels": null,
+    "forward_directions": null,
+    "id": "taichung",
+    "fps": 5
+  },
+  {
+    "city": "Redwood City",
+    "country": "United States",
+    "road": "US-101 near Maple Street, north of Woodside Road",
+    "lat": 37.4918,
+    "lon": -122.22067,
+    "url": "https://wzmedia.dot.ca.gov/D4/S101_NOF_84_Woodside_Rd.stream/playlist.m3u8",
+    "provider": "Caltrans QuickMap",
+    "provider_url": "https://quickmap.dot.ca.gov/",
+    "references": [
+      "redwood-city-current-a.jpg",
+      "redwood-city-current-b.jpg"
+    ],
+    "reference_top": 135,
+    "regions": {
+      "Toward camera": [
+        [
+          354,
+          265
+        ],
+        [
+          398,
+          265
+        ],
+        [
+          628,
+          416
+        ],
+        [
+          425,
+          416
+        ]
+      ],
+      "Away from camera": [
+        [
+          405,
+          265
+        ],
+        [
+          446,
+          265
+        ],
+        [
+          733,
+          387
+        ],
+        [
+          581,
+          387
+        ]
+      ]
+    },
+    "lanes": 4,
+    "crop": 220,
+    "metres": null,
+    "arrival_timestamps": false,
+    "left_direction": "Toward camera",
+    "road_only": true,
+    "landmark_regions": [],
+    "lane_counts": null,
+    "direction_labels": null,
+    "forward_directions": null,
+    "id": "redwood-city",
+    "fps": 5
+  },
+  {
+    "city": "New Taipei",
+    "country": "Taiwan",
+    "road": "Provincial Expressway 64 at km 17.14",
+    "lat": 25.04416667,
+    "lon": 121.4788611,
+    "url": "https://cctv-ss08.thb.gov.tw:443/T64-17K+140",
+    "provider": "Taiwan Highway Bureau",
+    "provider_url": "https://www.thb.gov.tw/",
+    "references": [
+      "new-taipei-current-a.jpg",
+      "new-taipei-current-b.jpg"
+    ],
+    "reference_top": 25,
+    "regions": {
+      "Toward camera": [
+        [
+          122,
+          130
+        ],
+        [
+          189,
+          130
+        ],
+        [
+          291,
+          420
+        ],
+        [
+          -61,
+          420
+        ]
+      ],
+      "Away from camera": [
+        [
+          204,
+          130
+        ],
+        [
+          271,
+          130
+        ],
+        [
+          538,
+          420
+        ],
+        [
+          331,
+          420
+        ]
+      ]
+    },
+    "lanes": 2,
+    "crop": 45,
+    "metres": null,
+    "arrival_timestamps": true,
+    "left_direction": "Toward camera",
+    "road_only": true,
+    "landmark_regions": [],
+    "lane_counts": null,
+    "direction_labels": null,
+    "forward_directions": null,
+    "id": "new-taipei",
+    "fps": 5
+  },
+  {
+    "city": "Fairfax County",
+    "country": "United States",
+    "road": "US-50 at Route 28, Chantilly",
+    "lat": 38.8974,
+    "lon": -77.4398,
+    "url": "https://media-sfs5.vdotcameras.com/rtplive/NO0328/playlist_sfm4s.m3u8",
+    "provider": "Virginia 511 / VDOT",
+    "provider_url": "https://511.vdot.virginia.gov/",
+    "references": [
+      "fairfax-current-a.jpg",
+      "fairfax-current-b.jpg",
+      "fairfax-current-c.jpg",
+      "fairfax-current-d.jpg",
+      "fairfax-current-e.jpg",
+      "fairfax-current-night-a.jpg",
+      "fairfax-current-night-b.jpg"
+    ],
+    "reference_top": 58,
+    "regions": {
+      "Toward camera": [
+        [
+          145,
+          140
+        ],
+        [
+          267,
+          140
+        ],
+        [
+          815,
+          412
+        ],
+        [
+          338,
+          412
+        ]
+      ],
+      "Away from camera": [
+        [
+          247,
+          102
+        ],
+        [
+          342,
+          102
+        ],
+        [
+          810,
+          249
+        ],
+        [
+          562,
+          249
+        ]
+      ]
+    },
+    "lanes": 3,
+    "crop": 100,
+    "metres": null,
+    "arrival_timestamps": false,
+    "left_direction": "Toward camera",
+    "road_only": true,
+    "landmark_regions": [
+      [
+        [
+          0,
+          58
+        ],
+        [
+          155,
+          58
+        ],
+        [
+          155,
+          288
+        ],
+        [
+          0,
+          288
+        ]
+      ],
+      [
+        [
+          350,
+          58
+        ],
+        [
+          720,
+          58
+        ],
+        [
+          720,
+          116
+        ],
+        [
+          350,
+          116
+        ]
+      ]
+    ],
+    "lane_counts": null,
+    "direction_labels": null,
+    "forward_directions": null,
+    "id": "fairfax",
+    "fps": 5,
+    "optical_flow": true
+  },
+  {
+    "city": "Oslo",
+    "country": "Norway",
+    "road": "E18 at Fiskevollbukta",
+    "lat": 59.841663,
+    "lon": 10.77669,
+    "url": "https://kamera.vegvesen.no/public/0329007_1/manifest.m3u8",
+    "provider": "Statens vegvesen (NLOD)",
+    "provider_url": "https://www.vegvesen.no/trafikk/",
+    "references": [
+      "oslo-current-a.jpg",
+      "oslo-current-b.jpg"
+    ],
+    "reference_top": 26,
+    "regions": {
+      "Toward camera": [
+        [
+          133,
+          251
+        ],
+        [
+          173,
+          208
+        ],
+        [
+          693,
+          348
+        ],
+        [
+          500,
+          465
+        ]
+      ],
+      "Away from camera": [
+        [
+          246,
+          184
+        ],
+        [
+          264,
+          165
+        ],
+        [
+          812,
+          290
+        ],
+        [
+          774,
+          346
+        ]
+      ]
+    },
+    "lanes": 2,
+    "crop": 115,
+    "metres": null,
+    "arrival_timestamps": false,
+    "left_direction": "Toward camera",
+    "road_only": true,
+    "landmark_regions": [],
+    "lane_counts": null,
+    "direction_labels": null,
+    "forward_directions": null,
+    "id": "oslo",
+    "fps": 5
+  },
+  {
+    "city": "Kaohsiung",
+    "country": "Taiwan",
+    "road": "Provincial Expressway 88 at km 9.55",
+    "lat": 22.59214592,
+    "lon": 120.4303131,
+    "url": "https://cctv-ss07.thb.gov.tw:443/T88-9K+550",
+    "provider": "Taiwan Highway Bureau",
+    "provider_url": "https://www.thb.gov.tw/",
+    "references": [
+      "kaohsiung-current-a.jpg",
+      "kaohsiung-current-b.jpg"
+    ],
+    "reference_top": 24,
+    "regions": {
+      "Toward camera": [
+        [
+          424,
+          132
+        ],
+        [
+          567,
+          132
+        ],
+        [
+          458,
+          420
+        ],
+        [
+          69,
+          420
+        ]
+      ],
+      "Away from camera": [
+        [
+          343,
+          132
+        ],
+        [
+          406,
+          132
+        ],
+        [
+          -25,
+          340
+        ],
+        [
+          -216,
+          340
+        ]
+      ]
+    },
+    "lanes": 2,
+    "crop": 53,
+    "metres": null,
+    "arrival_timestamps": true,
+    "left_direction": "Away from camera",
+    "road_only": true,
+    "landmark_regions": [],
+    "lane_counts": null,
+    "direction_labels": null,
+    "forward_directions": null,
+    "id": "kaohsiung",
+    "fps": 5
+  },
+  {
+    "city": "Bandung",
+    "country": "Indonesia",
+    "road": "Paskal\u2013RSHS underpass, Sukajadi approach",
+    "lat": -6.900317,
+    "lon": 107.597399,
+    "url": "https://atcs-dishub.bandung.go.id:1990/PaskalUt/index.m3u8",
+    "provider": "ATCS Bandung",
+    "provider_url": "https://atcs-dishub.bandung.go.id/",
+    "references": [
+      "bandung-current-a.jpg",
+      "bandung-current-b.jpg",
+      "bandung-current-c.jpg"
+    ],
+    "reference_top": 60,
+    "regions": {
+      "Toward camera": [
+        [
+          335,
+          105
+        ],
+        [
+          407,
+          105
+        ],
+        [
+          738,
+          354
+        ],
+        [
+          388,
+          354
+        ]
+      ],
+      "Away from camera": [
+        [
+          259,
+          105
+        ],
+        [
+          320,
+          105
+        ],
+        [
+          375,
+          354
+        ],
+        [
+          66,
+          354
+        ]
+      ]
+    },
+    "lanes": 1,
+    "crop": 55,
+    "metres": null,
+    "arrival_timestamps": false,
+    "left_direction": "Away from camera",
+    "road_only": true,
+    "landmark_regions": [],
+    "lane_counts": null,
+    "direction_labels": null,
+    "forward_directions": null,
+    "id": "bandung",
+    "fps": 5
+  },
+  {
+    "id": "tracy-i205",
+    "city": "Tracy",
+    "country": "United States",
+    "road": "I-205 at I-580 interchange",
+    "lat": 37.74201,
+    "lon": -121.57172,
+    "url": "https://wzmedia.dot.ca.gov/D10/ALA_EB205_Jct580.stream/playlist.m3u8",
+    "provider": "Caltrans (California Department of Transportation)",
+    "provider_url": "https://quickmap.dot.ca.gov/",
+    "references": [
+      "tracy-i205-current-a.jpg",
+      "tracy-i205-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          228,
+          238
+        ],
+        [
+          326,
+          238
+        ],
+        [
+          724,
+          453
+        ],
+        [
+          312,
+          453
+        ]
+      ],
+      "Away from camera": [
+        [
+          324,
+          231
+        ],
+        [
+          369,
+          231
+        ],
+        [
+          800,
+          330
+        ],
+        [
+          687,
+          330
+        ]
+      ]
+    },
+    "lanes": 4,
+    "crop": 150,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Toward camera",
+    "lane_counts": {
+      "Toward camera": 4,
+      "Away from camera": 3
+    },
+    "direction_labels": null,
+    "fps": 10,
+    "landmark_regions": [
+      [
+        [
+          0,
+          150
+        ],
+        [
+          195,
+          150
+        ],
+        [
+          195,
+          425
+        ],
+        [
+          0,
+          425
+        ]
+      ],
+      [
+        [
+          195,
+          150
+        ],
+        [
+          720,
+          150
+        ],
+        [
+          720,
+          230
+        ],
+        [
+          195,
+          230
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "livermore-i580",
+    "city": "Livermore",
+    "country": "United States",
+    "road": "I-580 west of Flynn Road",
+    "lat": 37.71856,
+    "lon": -121.67083,
+    "url": "https://wzmedia.dot.ca.gov/D10/ALA_EB580_WO_FlynnRd.stream/playlist.m3u8",
+    "provider": "Caltrans (California Department of Transportation)",
+    "provider_url": "https://quickmap.dot.ca.gov/",
+    "references": [
+      "livermore-i580-current-a.jpg",
+      "livermore-i580-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          303,
+          133
+        ],
+        [
+          395,
+          133
+        ],
+        [
+          103,
+          322
+        ],
+        [
+          -85,
+          322
+        ]
+      ],
+      "Away from camera": [
+        [
+          435,
+          133
+        ],
+        [
+          582,
+          133
+        ],
+        [
+          477,
+          310
+        ],
+        [
+          216,
+          310
+        ]
+      ]
+    },
+    "lanes": 4,
+    "crop": 70,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Toward camera",
+    "lane_counts": {
+      "Toward camera": 3,
+      "Away from camera": 4
+    },
+    "direction_labels": null,
+    "fps": 10
+  },
+  {
+    "id": "eagan-north",
+    "city": "Eagan north ramps",
+    "country": "United States",
+    "road": "Cliff Road at I-35E northbound ramps",
+    "lat": 44.79033,
+    "lon": -93.20013,
+    "url": "https://video.dot.state.mn.us/public/C30228.stream/playlist.m3u8",
+    "provider": "MnDOT (Minnesota Department of Transportation)",
+    "provider_url": "https://511mn.org/",
+    "references": [
+      "eagan-north-current-a.jpg",
+      "eagan-north-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          660,
+          184
+        ],
+        [
+          660,
+          230
+        ],
+        [
+          80,
+          125
+        ],
+        [
+          80,
+          76
+        ]
+      ],
+      "Away from camera": [
+        [
+          650,
+          244
+        ],
+        [
+          650,
+          286
+        ],
+        [
+          80,
+          177
+        ],
+        [
+          80,
+          136
+        ]
+      ]
+    },
+    "lanes": 2,
+    "crop": 50,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Toward camera",
+    "lane_counts": {
+      "Toward camera": 2,
+      "Away from camera": 2
+    },
+    "direction_labels": {
+      "Toward camera": "Right to left",
+      "Away from camera": "Left to right"
+    },
+    "fps": 5
+  },
+  {
+    "id": "eagan-south",
+    "city": "Eagan south ramps",
+    "country": "United States",
+    "road": "Cliff Road at I-35E southbound ramps",
+    "lat": 44.79031,
+    "lon": -93.20295,
+    "url": "https://video.dot.state.mn.us/public/C30227.stream/playlist.m3u8",
+    "provider": "MnDOT (Minnesota Department of Transportation)",
+    "provider_url": "https://511mn.org/",
+    "references": [
+      "eagan-south-current-a.jpg",
+      "eagan-south-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          380,
+          145
+        ],
+        [
+          380,
+          218
+        ],
+        [
+          25,
+          220
+        ],
+        [
+          25,
+          140
+        ]
+      ],
+      "Away from camera": [
+        [
+          380,
+          225
+        ],
+        [
+          380,
+          290
+        ],
+        [
+          25,
+          350
+        ],
+        [
+          25,
+          224
+        ]
+      ]
+    },
+    "lanes": 2,
+    "crop": 90,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Toward camera",
+    "lane_counts": {
+      "Toward camera": 2,
+      "Away from camera": 2
+    },
+    "direction_labels": {
+      "Toward camera": "Right to left",
+      "Away from camera": "Left to right"
+    },
+    "fps": 5
+  },
+  {
+    "id": "lake-charles-i10",
+    "city": "Lake Charles",
+    "country": "United States",
+    "road": "I-10 at North Thompson Avenue",
+    "lat": 30.247608,
+    "lon": -93.03494,
+    "url": "https://itsstreamingbr2.dotd.la.gov/public/lkc-cam-421.streams/playlist.m3u8",
+    "provider": "Louisiana DOTD (511LA)",
+    "provider_url": "https://www.511la.org/",
+    "references": [
+      "lake-charles-i10-current-a.jpg",
+      "lake-charles-i10-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          340,
+          224
+        ],
+        [
+          383,
+          224
+        ],
+        [
+          8,
+          365
+        ],
+        [
+          -135,
+          365
+        ]
+      ],
+      "Away from camera": [
+        [
+          452,
+          224
+        ],
+        [
+          540,
+          224
+        ],
+        [
+          527,
+          444
+        ],
+        [
+          156,
+          444
+        ]
+      ]
+    },
+    "lanes": 3,
+    "crop": 140,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Toward camera",
+    "lane_counts": {
+      "Toward camera": 3,
+      "Away from camera": 3
+    },
+    "direction_labels": null,
+    "fps": 10
+  },
+  {
+    "id": "port-allen-i10",
+    "city": "Port Allen",
+    "country": "United States",
+    "road": "I-10 eastbound before LA 415",
+    "lat": 30.453011,
+    "lon": -91.274544,
+    "url": "https://itsstreamingbr.dotd.la.gov/public/br-cam-260.streams/playlist.m3u8",
+    "provider": "Louisiana DOTD (511LA)",
+    "provider_url": "https://www.511la.org/",
+    "references": [
+      "port-allen-i10-current-a.jpg",
+      "port-allen-i10-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          66,
+          164
+        ],
+        [
+          150,
+          164
+        ],
+        [
+          484,
+          470
+        ],
+        [
+          183,
+          470
+        ]
+      ],
+      "Away from camera": [
+        [
+          150,
+          106
+        ],
+        [
+          207,
+          106
+        ],
+        [
+          681,
+          287
+        ],
+        [
+          520,
+          287
+        ]
+      ]
+    },
+    "lanes": 2,
+    "crop": 70,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Toward camera",
+    "lane_counts": {
+      "Toward camera": 2,
+      "Away from camera": 2
+    },
+    "direction_labels": null,
+    "fps": 10
+  },
+  {
+    "id": "fidjane-e39",
+    "city": "Fidjane",
+    "country": "Norway",
+    "road": "E39 toward Kristiansand",
+    "lat": 58.141163,
+    "lon": 7.939882,
+    "url": "https://kamera.vegvesen.no/public/1029002_1/manifest.m3u8",
+    "provider": "Statens vegvesen (NLOD)",
+    "provider_url": "https://www.vegvesen.no/trafikk/",
+    "references": [
+      "fidjane-e39-current-a.jpg",
+      "fidjane-e39-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          191,
+          238
+        ],
+        [
+          294,
+          238
+        ],
+        [
+          726,
+          464
+        ],
+        [
+          403,
+          464
+        ]
+      ],
+      "Away from camera": [
+        [
+          214,
+          197
+        ],
+        [
+          277,
+          197
+        ],
+        [
+          742,
+          299
+        ],
+        [
+          588,
+          299
+        ]
+      ]
+    },
+    "lanes": 2,
+    "crop": 120,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Toward camera",
+    "lane_counts": {
+      "Toward camera": 2,
+      "Away from camera": 2
+    },
+    "direction_labels": null,
+    "fps": 5
+  },
+  {
+    "id": "bjorum-e16",
+    "city": "Bjorum",
+    "country": "Norway",
+    "road": "E16 toward Sandvika",
+    "lat": 59.939003,
+    "lon": 10.425091,
+    "url": "https://kamera.vegvesen.no/public/3001091_1/manifest.m3u8",
+    "provider": "Statens vegvesen (NLOD)",
+    "provider_url": "https://www.vegvesen.no/trafikk/",
+    "references": [
+      "bjorum-e16-current-a.jpg",
+      "bjorum-e16-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          374,
+          158
+        ],
+        [
+          410,
+          158
+        ],
+        [
+          621,
+          455
+        ],
+        [
+          312,
+          455
+        ]
+      ],
+      "Away from camera": [
+        [
+          307,
+          174
+        ],
+        [
+          344,
+          174
+        ],
+        [
+          131,
+          445
+        ],
+        [
+          -114,
+          445
+        ]
+      ]
+    },
+    "lanes": 2,
+    "crop": 90,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Away from camera",
+    "lane_counts": {
+      "Toward camera": 2,
+      "Away from camera": 2
+    },
+    "direction_labels": null,
+    "fps": 5
+  },
+  {
+    "id": "djupdalen-e6",
+    "city": "Djupdalen",
+    "country": "Norway",
+    "road": "E6 toward Skedsmo",
+    "lat": 59.96208,
+    "lon": 10.97496,
+    "url": "https://kamera.vegvesen.no/public/0229018_1/manifest.m3u8",
+    "provider": "Statens vegvesen (NLOD)",
+    "provider_url": "https://www.vegvesen.no/trafikk/",
+    "references": [
+      "djupdalen-e6-current-a.jpg",
+      "djupdalen-e6-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          165,
+          211
+        ],
+        [
+          288,
+          211
+        ],
+        [
+          845,
+          447
+        ],
+        [
+          296,
+          447
+        ]
+      ],
+      "Away from camera": [
+        [
+          358,
+          211
+        ],
+        [
+          451,
+          211
+        ],
+        [
+          748,
+          314
+        ],
+        [
+          560,
+          314
+        ]
+      ]
+    },
+    "lanes": 3,
+    "crop": 150,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Toward camera",
+    "lane_counts": {
+      "Toward camera": 3,
+      "Away from camera": 2
+    },
+    "direction_labels": null,
+    "fps": 5
+  },
+  {
+    "id": "gardermoen-e16",
+    "city": "Gardermoen",
+    "country": "Norway",
+    "road": "E16 toward Gardermoen",
+    "lat": 60.167717,
+    "lon": 11.115506,
+    "url": "https://kamera.vegvesen.no/public/0229019_1/manifest.m3u8",
+    "provider": "Statens vegvesen (NLOD)",
+    "provider_url": "https://www.vegvesen.no/trafikk/",
+    "references": [
+      "gardermoen-e16-current-a.jpg",
+      "gardermoen-e16-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          298,
+          150
+        ],
+        [
+          376,
+          150
+        ],
+        [
+          167,
+          260
+        ],
+        [
+          -84,
+          260
+        ]
+      ],
+      "Away from camera": [
+        [
+          359,
+          212
+        ],
+        [
+          506,
+          212
+        ],
+        [
+          394,
+          460
+        ],
+        [
+          -123,
+          460
+        ]
+      ]
+    },
+    "lanes": 3,
+    "crop": 100,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Toward camera",
+    "lane_counts": {
+      "Toward camera": 2,
+      "Away from camera": 3
+    },
+    "direction_labels": null,
+    "fps": 5
+  },
+  {
+    "id": "sandvika-e18",
+    "city": "Sandvika",
+    "country": "Norway",
+    "road": "E18 east toward Drammen",
+    "lat": 59.89262,
+    "lon": 10.539927,
+    "url": "https://kamera.vegvesen.no/public/0229009_1/manifest.m3u8",
+    "provider": "Statens vegvesen (NLOD)",
+    "provider_url": "https://www.vegvesen.no/trafikk/",
+    "references": [
+      "sandvika-e18-current-a.jpg",
+      "sandvika-e18-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          230,
+          223
+        ],
+        [
+          323,
+          223
+        ],
+        [
+          800,
+          444
+        ],
+        [
+          499,
+          444
+        ]
+      ],
+      "Away from camera": [
+        [
+          316,
+          212
+        ],
+        [
+          410,
+          212
+        ],
+        [
+          796,
+          335
+        ],
+        [
+          621,
+          335
+        ]
+      ]
+    },
+    "lanes": 3,
+    "crop": 150,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Toward camera",
+    "lane_counts": {
+      "Toward camera": 3,
+      "Away from camera": 3
+    },
+    "direction_labels": null,
+    "fps": 5
+  },
+  {
+    "id": "sonsveien-e6",
+    "city": "Sonsveien",
+    "country": "Norway",
+    "road": "E6 toward Moss",
+    "lat": 59.51764,
+    "lon": 10.725304,
+    "url": "https://kamera.vegvesen.no/public/0229002_1/manifest.m3u8",
+    "provider": "Statens vegvesen (NLOD)",
+    "provider_url": "https://www.vegvesen.no/trafikk/",
+    "references": [
+      "sonsveien-e6-current-a.jpg",
+      "sonsveien-e6-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          416,
+          168
+        ],
+        [
+          465,
+          168
+        ],
+        [
+          148,
+          298
+        ],
+        [
+          -123,
+          298
+        ]
+      ],
+      "Away from camera": [
+        [
+          472,
+          230
+        ],
+        [
+          577,
+          230
+        ],
+        [
+          355,
+          430
+        ],
+        [
+          -160,
+          430
+        ]
+      ]
+    },
+    "lanes": 2,
+    "crop": 110,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Toward camera",
+    "lane_counts": {
+      "Toward camera": 2,
+      "Away from camera": 2
+    },
+    "direction_labels": null,
+    "fps": 5
+  },
+  {
+    "id": "lierskogen-e18",
+    "city": "Lierskogen",
+    "country": "Norway",
+    "road": "E18 toward Oslo",
+    "lat": 59.819313,
+    "lon": 10.337579,
+    "url": "https://kamera.vegvesen.no/public/0629001_1/manifest.m3u8",
+    "provider": "Statens vegvesen (NLOD)",
+    "provider_url": "https://www.vegvesen.no/trafikk/",
+    "references": [
+      "lierskogen-e18-current-a.jpg",
+      "lierskogen-e18-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          42,
+          226
+        ],
+        [
+          175,
+          226
+        ],
+        [
+          649,
+          455
+        ],
+        [
+          303,
+          455
+        ]
+      ],
+      "Away from camera": [
+        [
+          218,
+          225
+        ],
+        [
+          333,
+          225
+        ],
+        [
+          756,
+          335
+        ],
+        [
+          497,
+          335
+        ]
+      ]
+    },
+    "lanes": 2,
+    "crop": 130,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Toward camera",
+    "lane_counts": {
+      "Toward camera": 2,
+      "Away from camera": 2
+    },
+    "direction_labels": null,
+    "fps": 5
+  },
+  {
+    "id": "skaret-e16",
+    "city": "Skaret",
+    "country": "Norway",
+    "road": "E16 toward Sandvika",
+    "lat": 59.977222,
+    "lon": 10.324268,
+    "url": "https://kamera.vegvesen.no/public/3001092_1/manifest.m3u8",
+    "provider": "Statens vegvesen (NLOD)",
+    "provider_url": "https://www.vegvesen.no/trafikk/",
+    "references": [
+      "skaret-e16-current-a.jpg",
+      "skaret-e16-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          376,
+          202
+        ],
+        [
+          429,
+          202
+        ],
+        [
+          715,
+          447
+        ],
+        [
+          461,
+          447
+        ]
+      ],
+      "Away from camera": [
+        [
+          285,
+          211
+        ],
+        [
+          331,
+          211
+        ],
+        [
+          139,
+          454
+        ],
+        [
+          -132,
+          454
+        ]
+      ]
+    },
+    "lanes": 2,
+    "crop": 120,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Away from camera",
+    "lane_counts": {
+      "Toward camera": 2,
+      "Away from camera": 2
+    },
+    "direction_labels": null,
+    "fps": 5
+  },
+  {
+    "id": "tasik-panyerutan",
+    "city": "Tasikmalaya - Panyerutan",
+    "country": "Indonesia",
+    "road": "Simpang Panyerutan FIX, Nagarawangi approach",
+    "lat": -7.318831,
+    "lon": 108.227481,
+    "url": "https://atcs.tasikmalayakota.go.id/camera/panyerutanarahnagarawangi.m3u8",
+    "provider": "Dinas Perhubungan Tasikmalaya (Indonesia)",
+    "provider_url": "https://atcs.tasikmalayakota.go.id/",
+    "references": [
+      "tasik-panyerutan-current-a.jpg",
+      "tasik-panyerutan-current-b.jpg"
+    ],
+    "reference_top": 75,
+    "regions": {
+      "Away from camera": [
+        [
+          280,
+          143
+        ],
+        [
+          393,
+          143
+        ],
+        [
+          421,
+          223
+        ],
+        [
+          150,
+          223
+        ]
+      ]
+    },
+    "lanes": 3,
+    "crop": 100,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Away from camera",
+    "lane_counts": {
+      "Away from camera": 3
+    },
+    "direction_labels": {
+      "Away from camera": "To Nagarawangi"
+    },
+    "fps": 10
+  },
+  {
+    "id": "tasik-pataruman",
+    "city": "Tasikmalaya - Pataruman",
+    "country": "Indonesia",
+    "road": "Simpang Pataruman FIX, Nagarawangi approach",
+    "lat": -7.319746,
+    "lon": 108.214509,
+    "url": "https://atcs.tasikmalayakota.go.id/camera/patarumanarahnagarawangi.m3u8",
+    "provider": "Dinas Perhubungan Tasikmalaya (Indonesia)",
+    "provider_url": "https://atcs.tasikmalayakota.go.id/",
+    "references": [
+      "tasik-pataruman-current-a.jpg",
+      "tasik-pataruman-current-b.jpg"
+    ],
+    "reference_top": 75,
+    "regions": {
+      "Away from camera": [
+        [
+          285,
+          175
+        ],
+        [
+          423,
+          175
+        ],
+        [
+          438,
+          336
+        ],
+        [
+          120,
+          336
+        ]
+      ]
+    },
+    "lanes": 3,
+    "crop": 100,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Away from camera",
+    "lane_counts": {
+      "Away from camera": 3
+    },
+    "direction_labels": {
+      "Away from camera": "To Nagarawangi"
+    },
+    "fps": 10
+  },
+  {
+    "id": "yogyakarta-mcdonalds",
+    "city": "Yogyakarta - McDonalds",
+    "country": "Indonesia",
+    "road": "Jalan F. M. Noto, McDonalds view",
+    "lat": -7.782968,
+    "lon": 110.371377,
+    "url": "https://cctvjss.jogjakota.go.id/kotabaru/ANPR-Jl-FM-Noto-McDonalds.stream/playlist.m3u8",
+    "provider": "Dinas Perhubungan Kota Yogyakarta (Indonesia)",
+    "provider_url": "https://cctvjss.jogjakota.go.id/",
+    "references": [
+      "yogyakarta-mcdonalds-current-a.jpg",
+      "yogyakarta-mcdonalds-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          70,
+          27
+        ],
+        [
+          70,
+          76
+        ],
+        [
+          650,
+          76
+        ],
+        [
+          650,
+          27
+        ]
+      ],
+      "Away from camera": [
+        [
+          70,
+          94
+        ],
+        [
+          70,
+          232
+        ],
+        [
+          650,
+          232
+        ],
+        [
+          650,
+          94
+        ]
+      ]
+    },
+    "lanes": 1,
+    "crop": 0,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Toward camera",
+    "lane_counts": {
+      "Toward camera": 1,
+      "Away from camera": 1
+    },
+    "direction_labels": {
+      "Toward camera": "Left to right",
+      "Away from camera": "Right to left"
+    },
+    "fps": 5
+  },
+  {
+    "id": "yogyakarta-raminten",
+    "city": "Yogyakarta - Raminten",
+    "country": "Indonesia",
+    "road": "Jalan F. M. Noto, Raminten view",
+    "lat": -7.784988,
+    "lon": 110.371597,
+    "url": "https://cctvjss.jogjakota.go.id/kotabaru/ANPR-Jl-FM-Noto-Raminten.stream/playlist.m3u8",
+    "provider": "Dinas Perhubungan Kota Yogyakarta (Indonesia)",
+    "provider_url": "https://cctvjss.jogjakota.go.id/",
+    "references": [
+      "yogyakarta-raminten-current-a.jpg",
+      "yogyakarta-raminten-current-b.jpg"
+    ],
+    "reference_top": 35,
+    "regions": {
+      "Toward camera": [
+        [
+          420,
+          103
+        ],
+        [
+          531,
+          103
+        ],
+        [
+          700,
+          340
+        ],
+        [
+          386,
+          340
+        ]
+      ],
+      "Away from camera": [
+        [
+          92,
+          92
+        ],
+        [
+          222,
+          92
+        ],
+        [
+          232,
+          330
+        ],
+        [
+          -125,
+          330
+        ]
+      ]
+    },
+    "lanes": 1,
+    "crop": 45,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Away from camera",
+    "lane_counts": {
+      "Toward camera": 1,
+      "Away from camera": 1
+    },
+    "direction_labels": null,
+    "fps": 5
+  },
+  {
+    "id": "cianjur-gentur",
+    "city": "Cianjur",
+    "country": "Indonesia",
+    "road": "Gentur roundabout, Dr. Muwardi approach",
+    "lat": -6.814818,
+    "lon": 107.1321,
+    "url": "https://atcs.cianjurkab.go.id:5443/LieApp/streams/Tugu-Gentur-DrMuwahrdi.m3u8",
+    "provider": "Dinas Perhubungan Cianjur (Indonesia)",
+    "provider_url": "https://atcs.cianjurkab.go.id/",
+    "references": [
+      "cianjur-gentur-current-a.jpg",
+      "cianjur-gentur-current-b.jpg"
+    ],
+    "reference_top": 75,
+    "regions": {
+      "Toward camera": [
+        [
+          411,
+          139
+        ],
+        [
+          471,
+          139
+        ],
+        [
+          568,
+          442
+        ],
+        [
+          255,
+          442
+        ]
+      ],
+      "Away from camera": [
+        [
+          132,
+          134
+        ],
+        [
+          361,
+          134
+        ],
+        [
+          181,
+          354
+        ],
+        [
+          -150,
+          354
+        ]
+      ]
+    },
+    "lanes": 2,
+    "crop": 90,
+    "metres": null,
+    "road_only": true,
+    "left_direction": "Away from camera",
+    "lane_counts": {
+      "Toward camera": 2,
+      "Away from camera": 2
+    },
+    "direction_labels": null,
+    "fps": 5
+  }
+]

@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 import cv2
 
+from camera_calibration import save_override
 from globe_cameras import CAMERAS, CAMERA_ORDER
 from main import run
 
@@ -36,16 +37,45 @@ class CameraWorker:
         self.stop = threading.Event()
         self.snapshot = {"seq": 0, "status": "Connecting to camera…", "has_images": False}
         self.result = None
+        self.raw = None
+        self.calibration_preview = None
         args = SimpleNamespace(
-            source=camera.url, fps=fps, imgsz=image_size, output=None,
+            source=camera.url, fps=fps or camera.fps, imgsz=image_size, output=None,
             csv=None, no_display=True, footprints=False, cross_bronx=False, fairfax=False, pekanbaru=False,
         )
+        self.args = args
         self.thread = threading.Thread(target=self.process, args=(args,), daemon=True)
+
+    def receive_raw(self, frame):
+        self.raw = (monotonic(), cv2.resize(frame, (720, 480), interpolation=cv2.INTER_AREA))
+
+    def recent_frame(self):
+        if self.raw is None or monotonic() - self.raw[0] > 10:
+            raise ValueError("No recent camera image. Wait for video or retry the connection.")
+        return self.raw[1]
+
+    def preview_calibration(self):
+        frame = self.recent_frame()
+        frame_id = secrets.token_urlsafe(18)
+        self.calibration_preview = (frame_id, frame)
+        ok, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 92])
+        if not ok:
+            raise ValueError("Could not prepare the camera image.")
+        return {"frame_id": frame_id, "image": base64.b64encode(encoded).decode("ascii"),
+                "regions": self.camera.regions,
+                "lane_counts": self.camera.lane_counts or {d: self.camera.lanes for d in self.camera.regions},
+                "direction_labels": self.camera.direction_labels or {},
+                "left_direction": self.camera.left_direction}
 
     def publish(self, panels, status):
         previous = self.snapshot
         if panels is None:
-            self.snapshot = {"seq": previous["seq"], "status": status, "has_images": False}
+            waiting = status.startswith(("Waiting for live video", "Connecting to live",
+                                         "Live source unavailable. Reconnecting"))
+            if waiting and previous.get("has_images"):
+                self.snapshot = {**previous, "status": status}
+            else:
+                self.snapshot = {"seq": previous["seq"], "status": status, "has_images": False}
             return
         images = []
         stats, video, lanes = panels
@@ -62,7 +92,8 @@ class CameraWorker:
 
     def process(self, args):
         try:
-            self.result = run(args, frame_sink=self.publish, stop=self.stop, profile=self.camera, web_stats=True)
+            self.result = run(args, frame_sink=self.publish, stop=self.stop, profile=self.camera, web_stats=True,
+                              raw_frame_sink=self.receive_raw)
             if not self.stop.is_set() and "error" not in self.result:
                 self.snapshot = {**self.snapshot, "status": "End of recording"}
         except Exception as exc:
@@ -77,6 +108,7 @@ class Dashboard:
         self.lock = threading.RLock()
         self.viewer = None
         self.worker = None
+        self.camera_id = None
         self.deadline = 0.0
         self.reports = []
         self.stopping = threading.Event()
@@ -87,19 +119,20 @@ class Dashboard:
         worker, self.worker = self.worker, None
         worker.stop.set()
         worker.thread.join()
-        self.reports.append((worker.camera.city, worker.result or {}))
+        self.reports.append((worker.camera, worker.result or {}))
 
     def finish_session(self):
         self.finish_camera()
         if self.reports:
             print("\nTraffic globe session report", flush=True)
-            for name, report in self.reports:
-                print(f"  {name} | {report.get('frames', 0)} frames, "
+            for camera, report in self.reports:
+                print(f"  {camera.city} | {report.get('frames', 0)} frames, "
                       f"{report.get('tracked_frames', 0)} with tracks, "
                       f"{report.get('recovered_ids', 0)} IDs recovered")
                 for direction, counts in report.get("crossings", {}).items():
                     changes = report["lane_changes"][direction]
-                    print(f"    {direction}: {counts.get('Car', 0)} cars, "
+                    label = (camera.direction_labels or {}).get(direction, direction)
+                    print(f"    {label}: {counts.get('Car', 0)} cars, "
                           f"{counts.get('Motorbike', 0)} motorbikes, {changes} lane changes")
                 if "error" in report:
                     print(f"    {report['error']}")
@@ -113,7 +146,7 @@ class Dashboard:
                 if self.viewer is not None and monotonic() >= self.deadline:
                     self.finish_session()
 
-    def action(self, action, viewer, camera_id=None, seq=-1):
+    def action(self, action, viewer, camera_id=None, seq=-1, calibration=None):
         with self.lock:
             if self.viewer is not None and self.viewer != viewer:
                 return 409, {"status": "The dashboard is open in another tab."}
@@ -123,10 +156,33 @@ class Dashboard:
                 return 200, {}
             if self.viewer is None and action != "select":
                 return 410, {"status": "Camera session expired. Return to the globe and reopen the camera."}
+            if action in {"calibration", "recalibrate"}:
+                if self.worker is None or camera_id != self.camera_id:
+                    return 409, {"status": "The selected camera changed. Reopen Recalibrate."}
+                self.deadline = monotonic() + LEASE_SECONDS
+                try:
+                    if action == "calibration":
+                        return 200, self.worker.preview_calibration()
+                    preview = self.worker.calibration_preview
+                    if not isinstance(calibration, dict) or preview is None or calibration.get("frame_id") != preview[0]:
+                        raise ValueError("Reopen Recalibrate to capture a fresh image.")
+                    camera = save_override(camera_id, self.worker.camera, calibration, preview[1], self.worker.recent_frame())
+                except ValueError as exc:
+                    return 422, {"status": str(exc)}
+                except OSError:
+                    return 500, {"status": "Could not save calibration. Check that the project folder is writable."}
+                self.finish_camera()
+                CAMERAS[camera_id] = camera
+                self.worker = CameraWorker(camera, self.fps, self.image_size)
+                self.worker.thread.start()
+                self.deadline = monotonic() + LEASE_SECONDS
+                return 200, {"status": "Calibration saved. Camera analytics restarted.",
+                             "distance_note": camera.public(camera_id)["distance_note"]}
             if action == "select":
                 if camera_id is not None and camera_id not in CAMERAS:
                     return 404, {"status": "Unknown camera"}
                 self.finish_camera()
+                self.camera_id = camera_id
                 if camera_id is not None:
                     self.worker = CameraWorker(CAMERAS[camera_id], self.fps, self.image_size)
                     self.worker.thread.start()
@@ -182,7 +238,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         action = urlsplit(self.path).path.removeprefix("/api/")
-        if action not in {"select", "state", "close"}:
+        if action not in {"select", "state", "close", "calibration", "recalibrate"}:
             self.json(404, {"status": "Unknown action"})
             return
         if self.headers.get("Origin") != self.server.origin:
@@ -205,17 +261,17 @@ class Handler(BaseHTTPRequestHandler):
         except (KeyError, ValueError, TypeError):
             self.json(400, {"status": "Invalid request"})
             return
-        self.json(*self.server.dashboard.action(action, viewer, camera_id, data.get("seq", -1)))
+        self.json(*self.server.dashboard.action(action, viewer, camera_id, data.get("seq", -1), data.get("calibration")))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--fps", type=int, default=5)
+    parser.add_argument("--fps", type=int, help="Override each camera's configured processing rate")
     parser.add_argument("--imgsz", type=int, default=768)
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
-    if not 1 <= args.fps <= 30 or args.imgsz < 32 or args.imgsz % 32:
+    if (args.fps is not None and not 1 <= args.fps <= 30) or args.imgsz < 32 or args.imgsz % 32:
         parser.error("Use 1–30 FPS and an image size divisible by 32")
     dashboard = Dashboard(args.fps, args.imgsz)
     with WebServer(args.port, dashboard) as server:

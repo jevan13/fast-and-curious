@@ -3,7 +3,8 @@ import json
 import math
 import platform
 from collections import Counter
-from hashlib import file_digest
+from datetime import datetime, timezone
+from hashlib import file_digest, sha256
 from pathlib import Path
 from statistics import median, quantiles
 from time import perf_counter
@@ -182,7 +183,9 @@ def track_clip(source, profile, config, fps, image_size, use_recovery, label_tim
 def benchmark(labels_path, fps, image_size, clips_dir=None, skip_reid=False):
     labels = json.loads(labels_path.read_text(encoding="utf-8-sig"))["clips"]
     report = {
+        "evaluated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "fps": fps, "imgsz": image_size,
+        "labels_sha256": sha256(labels_path.read_bytes()).hexdigest(),
         "timing": "CPU inference and tracking only. Excludes one detector and five tracker warm-up frames when available.",
         "versions": {"python": platform.python_version(), "opencv": cv2.__version__, "ultralytics": ultralytics_version},
         "inputs": {}, "clips": {},

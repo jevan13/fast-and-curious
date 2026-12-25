@@ -183,7 +183,7 @@ def annotate(frame, boxes, analytics, timestamp, y_offset=0, session=None, ident
             else:
                 rows.append("Lane changes: 0")
             spillback_lanes = []
-            for lane in range(analytics.lanes_per_direction):
+            for lane in range(analytics.lane_count(direction)):
                 cars, bikes = (recent[lane, group] for group in COLORS)
                 queued, spillback = analytics.queues.get((direction, lane), (0, False))
                 label = f"L{lane + 1}  {cars}C/{bikes}B (60s)"
@@ -211,7 +211,7 @@ def annotate(frame, boxes, analytics, timestamp, y_offset=0, session=None, ident
             accent = (100, 140, 255) if status.startswith("Congested") else (130, 230, 245)
             if stats is not None:
                 stats["directions"].append({
-                    "name": direction, "passed": int(total), "counts": {group: group_counts[group] for group in COLORS},
+                    "name": analytics.direction_labels.get(direction, direction), "direction": direction, "passed": int(total), "counts": {group: group_counts[group] for group in COLORS},
                     "median": round(float(directions[direction][0])) if direction in directions else None,
                     "condition": status, "details": rows[2:],
                 })
@@ -271,7 +271,8 @@ def reset_tracker(model):
         tracker.reset()
 
 
-def run(args, *, frame_sink=None, stop=None, profile=None, observation_sink=None, web_stats=False):
+def run(args, *, frame_sink=None, stop=None, profile=None, observation_sink=None, web_stats=False,
+        raw_frame_sink=None):
     cv2.setNumThreads(1)
     default = CROSS_BRONX_STREAM if args.cross_bronx else FAIRFAX_STREAM if args.fairfax else DEFAULT_STREAM
     source = args.source if args.source is not None else default
@@ -306,7 +307,12 @@ def run(args, *, frame_sink=None, stop=None, profile=None, observation_sink=None
     left_direction = profile.left_direction if profile is not None else (
         "Away from camera" if pekanbaru else "Toward camera"
     )
-    lane_map = LaneMap(lanes=lanes, left_direction=left_direction) if view is not None else None
+    lane_map = LaneMap(
+        lanes=lanes, left_direction=left_direction,
+        lane_counts=(profile.lane_counts or {d: lanes for d in profile.regions}) if profile else None,
+        direction_labels=profile.direction_labels if profile else None,
+        forward_directions=profile.forward_directions if profile else None,
+    ) if view is not None else None
     tracker = LIVE_TRACKER if profile is not None else TRACKER
     identity = TrackIdentity()
     capture = (LatestCapture(source, arrival_timestamps=profile is not None and profile.arrival_timestamps)
@@ -338,6 +344,8 @@ def run(args, *, frame_sink=None, stop=None, profile=None, observation_sink=None
             if status:
                 previous_generation = None
             if frame is not None:
+                if raw_frame_sink is not None:
+                    raw_frame_sink(frame)
                 if session is not None:
                     session.advance(timestamp, fps)
                 height, width = frame.shape[:2]

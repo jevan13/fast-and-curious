@@ -16,6 +16,7 @@
     <symbol id="world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></symbol>
     <symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V10m8 10V3m8 17v-7" stroke-width="4"/></symbol>
     <symbol id="road" viewBox="0 0 24 24"><path d="M6 3 2 21M18 3l4 18M12 3v4m0 3v4m0 3v4"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 7a9 9 0 1 0 1 8M20 2v6h-6"/></symbol>
   </svg>
   <header class="masthead">
     <a href="#" class="brand"><img src="/apex.svg" alt="Fast &amp; Curious"></a>
@@ -75,7 +76,9 @@
           </article>
         </div>
         <article class="map">
-          <h2><svg><use href="#road"/></svg>Lane map</h2>
+          <h2 class="map-heading"><span><svg><use href="#road"/></svg>Lane map</span>
+            <button id="recalibrate" type="button" disabled title="Update the current camera's lane areas and reference image"><svg><use href="#refresh"/></svg>Recalibrate</button>
+          </h2>
           <img id="lanes" alt="Bird’s-eye view of vehicle positions and lane occupancy">
         </article>
       </div>
@@ -83,5 +86,17 @@
       <div id="details"></div>
     </section>
   </main>
+  <dialog id="calibration-dialog" aria-labelledby="calibration-title">
+    <form id="calibration-form">
+      <h2 id="calibration-title">Recalibrate lane map</h2>
+      <p>Check the road outlines on this image. Drag the numbered corners if needed, keeping each direction inside its own road area. Use the lane counts below to set lane divisions.</p>
+      <p class="calibration-note">For a lighting change, keep the outlines and apply. If the camera moved, adjust the outlines first. Applying restarts this camera’s counters and tracking; the previous segment remains in the terminal session report.</p>
+      <svg id="calibration-editor" aria-label="Road outlines with draggable corners" role="group"></svg>
+      <div id="calibration-fields"></div>
+      <p class="calibration-note">Changing a road outline clears its physical distance scale. Recalibration does not automatically measure road distances or identify lane boundaries.</p>
+      <p id="calibration-message" role="status" aria-live="polite"></p>
+      <div class="calibration-actions"><button id="calibration-cancel" type="button">Cancel</button><button id="calibration-apply" type="submit" disabled>Apply calibration</button></div>
+    </form>
+  </dialog>
 </body>
 </html>
